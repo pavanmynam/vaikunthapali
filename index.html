@@ -42,6 +42,7 @@
     </header>
 
     <div class="glass">
+      <div id="joinBanner" class="joinBanner" hidden>🎉 You're invited to play in room <b id="joinCode"></b>.<br>Pick Mr. / Mrs., type your name and tap <b>Join</b>.</div>
       <h2>Players</h2>
       <p class="hint">Pick Mr. / Mrs. and type your name. Tap the picture to change it.</p>
       <div class="count" id="count" role="group" aria-label="Number of players">
@@ -51,6 +52,7 @@
       <label class="opt"><input type="checkbox" id="exact" checked /> <span>Need the exact number to reach 100</span></label>
       <label class="opt"><input type="checkbox" id="needOne" /> <span>Roll a 1 to start (traditional rule)</span></label>
       <button class="btn gold" id="start">Start game ▶</button>
+      <button class="btn ghost" id="online">🌐 Play online with family &amp; friends</button>
       <button class="btn link" id="resume" hidden>Resume last game</button>
     </div>
 
@@ -72,6 +74,10 @@
       </span>
     </header>
 
+    <div id="netBar" class="netBar" hidden>
+      <span class="room">🌐 Room <b id="netRoom"></b> · <span id="netPeople"></span></span>
+      <span class="nbtns"><button id="netShare" title="Invite">📤</button><button id="voice">🎙️ Voice chat</button><button id="mute" hidden>🎤 Mute</button></span>
+    </div>
     <div class="layout">
       <div class="stage">
         <div class="scene" id="scene">
@@ -128,6 +134,21 @@
       <button class="btn gold" id="closeHelp">Got it, let's play!</button>
     </div>
   </div>
+  <div id="lobby" class="overlay" hidden>
+    <div class="glass card">
+      <h2>🌐 Online room</h2>
+      <p class="roomBig">Room <b id="roomCode"></b></p>
+      <button class="btn gold" id="shareLink">📤 Send invite on WhatsApp</button>
+      <button class="btn ghost" id="copyLink">🔗 Copy link</button>
+      <p class="hint">Send the link to anyone. When they open it and join, they appear here. Up to 4 players.</p>
+      <div id="lobbyList" class="lobbyList"></div>
+      <button class="btn gold" id="lobbyStart">Start game ▶</button>
+      <p class="hint" id="lobbyWait" hidden>Waiting for the host to start the game…</p>
+      <p class="hint small">🎙️ Voice chat: once the game starts, tap <b>Voice chat</b>. You only hear each other when <b>both</b> of you turn it on.</p>
+      <button class="btn link" id="lobbyLeave">Leave room</button>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden></div>
   <canvas id="confetti"></canvas>
 
   <template id="rulesTpl">

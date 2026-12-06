@@ -194,8 +194,9 @@
   let setup = defaultSetup()
   let S = null // { players:[{title,name,color,cpu,pos}], turn, sixes, needOne, exact, winner }
   let busy = false
+  let JOIN = null // room code from an invite link
 
-  function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* ignore */ } }
+  function save() { if (S?.online) return; try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* ignore */ } }
   function loadSaved() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.players && s.winner == null ? s : null } catch { return null } }
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
   function nameOf(p, i) {
@@ -209,8 +210,16 @@
     document.querySelectorAll('#count button').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === setup.n))
     const rows = $('playerRows')
     rows.innerHTML = ''
-    for (let i = 0; i < setup.n; i++) {
+    const joining = !!JOIN
+    $('count').hidden = joining
+    $('start').hidden = joining
+    $('joinBanner').hidden = !joining
+    if (joining) $('joinCode').textContent = JOIN
+    $('online').textContent = joining ? `Join ${JOIN} ▶` : '🌐 Play online with family & friends'
+    $('online').className = joining ? 'btn gold' : 'btn ghost'
+    for (let i = 0; i < (joining ? 1 : setup.n); i++) {
       const p = setup.players[i]
+      if (joining) p.cpu = false
       const row = document.createElement('div')
       row.className = 'prow'
       row.innerHTML = `<button class="av pick" style="--ring:${COLORS[i]}" aria-label="Player ${i + 1} picture, tap to change" ${p.cpu ? 'disabled' : ''}>${avatarSvg(kindOf(p), COLORS[i])}</button>
@@ -221,11 +230,12 @@
       row.querySelector('.pick').onclick = () => { p.kind = KINDS[(KINDS.indexOf(kindOf(p)) + 1) % KINDS.length]; renderSetup() }
       row.querySelector('input').oninput = (e) => { p.name = e.target.value }
       row.querySelector('.who').onclick = () => { p.cpu = !p.cpu; renderSetup() }
+      if (joining || i === 0) row.querySelector('.who').hidden = joining
       rows.appendChild(row)
     }
     $('needOne').checked = setup.needOne
     $('exact').checked = setup.exact
-    $('resume').hidden = !loadSaved()
+    $('resume').hidden = joining || !loadSaved()
   }
 
   function newGame() {
@@ -241,6 +251,7 @@
     $('game').hidden = false
     $('win').hidden = true
     busy = false
+    $('netBar').hidden = !online()
     fillRules()
     renderPlayers(); renderTokens()
     save()
@@ -499,7 +510,7 @@
 
   function renderPlayers() {
     $('players').innerHTML = S.players.map((p, i) =>
-      `<div class="pl ${i === S.turn && S.winner == null ? 'turn' : ''}">${avatar(p)}<span class="nm">${esc(nameOf(p, i))}</span><span class="ps">${p.pos || '–'}</span></div>`).join('')
+      `<div class="pl ${i === S.turn && S.winner == null ? 'turn' : ''}">${avatar(p)}<span class="nm">${online() ? `<i class="st ${NET.peers.has(p.id) ? 'on' : ''}" title="${NET.peers.has(p.id) ? 'online' : 'offline'}"></i>` : ''}${esc(nameOf(p, i))}</span>${online() && NET.peers.get(p.id)?.voice ? '<span class="mic">🎙️</span>' : ''}<span class="ps">${p.pos || '–'}</span></div>`).join('')
   }
   const who = () => `<b>${esc(nameOf(S.players[S.turn], S.turn))}</b>`
   function say(html) { $('msg').innerHTML = html }
@@ -532,11 +543,11 @@
     if (spin) { spinX += 720 + 360 * Math.floor(Math.random() * 2); spinY += 720 + 360 * Math.floor(Math.random() * 2) }
     $('cube').style.transform = `rotateX(-18deg) rotateY(22deg) rotateX(${spinX + x}deg) rotateY(${spinY + y}deg)`
   }
-  async function rollDie() {
+  async function rollDie(forced) {
     const d = $('dice')
     d.classList.remove('ready')
     const buf = new Uint32Array(1); crypto.getRandomValues(buf)
-    const v = 1 + (buf[0] % 6)
+    const v = forced || 1 + (buf[0] % 6)
     sfx.rattle()
     showDie(v)
     await sleep(reduced ? 300 : 1000)
@@ -548,6 +559,21 @@
     const p = S.players[S.turn]
     $('turnAv').innerHTML = avatar(p, 'lg')
     const d = $('dice')
+    if (online()) {
+      const mine = p.id === NET.me.id
+      d.disabled = !mine
+      d.classList.toggle('ready', mine)
+      if (mine) {
+        say(S.sixes > 0
+          ? `${who()}, you rolled a 6. The round is still yours!<br><small>Tap the dice to roll again 🎲</small>`
+          : `${who()}, the round is yours!<br><small>Tap the dice to roll 🎲</small>`)
+      } else {
+        say(`Waiting for ${who()} to roll…<br><small>${NET.peers.has(p.id) ? 'It is their round, on their phone.' : 'They look offline right now.'}</small>`)
+      }
+      renderNetBar()
+      drain()
+      return
+    }
     d.disabled = p.cpu
     d.classList.toggle('ready', !p.cpu)
     if (p.cpu) {
@@ -635,14 +661,15 @@
   }
 
   // ---------- one turn ----------
-  async function play() {
+  async function play(forced) {
     if (busy || !S || S.winner != null) return
     busy = true
+    if (S.online) S.seq++
     $('dice').disabled = true
     renderTokens()
     const i = S.turn, p = S.players[i]
     say(`${who()} is rolling…`)
-    const v = await rollDie()
+    const v = await rollDie(typeof forced === 'number' ? forced : 0)
     let extra = v === 6
     if (v === 6) S.sixes++; else S.sixes = 0
 
@@ -678,6 +705,7 @@
       if (p.pos === 100) {
         S.winner = i
         busy = false
+        if (online() && NET.host) send({ t: 'state', state: S })
         save(); renderPlayers(); renderTokens()
         return win(p, i)
       }
@@ -689,6 +717,7 @@
     }
     save()
     busy = false
+    if (online() && NET.host) send({ t: 'state', state: S })
     nextTurnReady()
   }
 
@@ -731,6 +760,9 @@
     buildBoard()
     buildDice()
     requestAnimationFrame(loop)
+    JOIN = roomFromUrl()
+    // the host coming back to their own room (refresh) rejoins straight away
+    if (JOIN && sessionStorage.getItem('vp_host_' + JOIN) === '1') { const code = JOIN; JOIN = null; setTimeout(() => joinRoom(code, true), 0) }
     renderSetup()
     fillRules()
     setView(localStorage.getItem('vp_view') === 'flat')
@@ -739,29 +771,305 @@
     $('needOne').onchange = (e) => { setup.needOne = e.target.checked }
     $('exact').onchange = (e) => { setup.exact = e.target.checked; fillRules() }
     $('start').onclick = newGame
+    $('online').onclick = () => {
+      if (setup.players[0].cpu) { setup.players[0].cpu = false; renderSetup() }
+      joinRoom(JOIN || newCode(), !JOIN)
+    }
+    $('shareLink').onclick = async () => {
+      const text = `Let's play Vaikunthapali (Snakes & Ladders) together! Open this link and join my room ${NET.room}:`
+      if (navigator.share) { try { await navigator.share({ title: 'Vaikunthapali', text, url: inviteUrl() }); return } catch { /* closed */ } }
+      window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + inviteUrl()), '_blank')
+    }
+    $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copied ✅', [], 2500) } catch { prompt('Copy this link:', inviteUrl()) } }
+    $('lobbyStart').onclick = hostStart
+    $('lobbyLeave').onclick = leaveRoom
+    $('voice').onclick = () => (VOICE.on ? voiceStop() : voiceStart())
+    $('mute').onclick = toggleMute
+    $('netShare').onclick = () => $('shareLink').onclick()
     $('resume').onclick = () => { const s = loadSaved(); if (s) { audio(); S = s; startGame() } }
-    $('dice').onclick = () => { if (S && !S.players[S.turn].cpu) play() }
+    $('dice').onclick = () => { if (!S) return; if (online()) onlineRoll(); else if (!S.players[S.turn].cpu) play() }
     $('sound').onclick = () => { soundOn = !soundOn; localStorage.setItem('vp_sound', soundOn ? 'on' : 'off'); $('sound').textContent = soundOn ? '🔊' : '🔇'; if (soundOn) sfx.step() }
     $('view').onclick = () => setView(!document.body.classList.contains('flat'))
     $('menu').onclick = () => { $('menuBox').hidden = false }
     $('help').onclick = () => { $('helpBox').hidden = false }
     $('closeHelp').onclick = () => { $('helpBox').hidden = true }
     $('closeMenu').onclick = () => { $('menuBox').hidden = true }
-    $('restart').onclick = () => { $('menuBox').hidden = true; if (!busy && confirm('Restart this game from the start?')) resetGame() }
+    $('restart').onclick = () => {
+      $('menuBox').hidden = true
+      if (online() && !NET.host) return toast('Only the host can restart an online game.')
+      if (!busy && confirm('Restart this game from the start?')) { resetGame(); if (online()) send({ t: 'start', state: S }) }
+    }
     $('toSetup').onclick = () => { $('menuBox').hidden = true; toSetup() }
-    $('again').onclick = resetGame
+    $('again').onclick = () => {
+      if (online() && !NET.host) return toast('Waiting for the host to start the next game…')
+      if (online()) S.seq = 0
+      resetGame()
+      if (online()) send({ t: 'start', state: S })
+    }
     $('newGame').onclick = toSetup
     // First visit: the rules are open so new players can read them.
     if (!localStorage.getItem('vp_seen_rules')) { $('rulesBox').open = true; localStorage.setItem('vp_seen_rules', '1') }
     document.addEventListener('keydown', (e) => {
       if ((e.key === ' ' || e.key === 'Enter') && !$('game').hidden && $('win').hidden && $('menuBox').hidden && $('helpBox').hidden && e.target.tagName !== 'BUTTON') {
-        e.preventDefault(); if (!S.players[S.turn].cpu) play()
+        e.preventDefault(); if (online()) onlineRoll(); else if (!S.players[S.turn].cpu) play()
       }
     })
   }
-  function toSetup() { if (busy) return; $('win').hidden = true; $('game').hidden = true; $('setup').hidden = false; renderSetup() }
+  function toSetup(force) {
+    if (busy && force !== true) return
+    if (NET.room && force !== true) return leaveRoom()
+    $('win').hidden = true; $('game').hidden = true; $('setup').hidden = false; renderSetup() }
+
+  // ---------- online play: Supabase Realtime (broadcast + presence), no database tables ----------
+  // Every device runs the same game. The player whose turn it is rolls on their device and
+  // broadcasts the number; every device then plays that roll, so all boards move together.
+  const SB_URL = 'https://brdqywvokonahwyvjpue.supabase.co'
+  const SB_KEY = 'sb_publishable_JltWRwKZ5S19WNLU5CisaA_sjmlfpWF' // public key, safe in the browser
+  let sb = null, ch = null
+  const NET = { room: null, me: null, host: false, peers: new Map(), queue: [] }
+  const online = () => !!(S && S.online && NET.room)
+  function myId() {
+    let id = sessionStorage.getItem('vp_me')
+    if (!id) { id = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('vp_me', id) }
+    return id
+  }
+  function roomFromUrl() { const r = (new URLSearchParams(location.search).get('room') || '').toUpperCase(); return /^[A-Z0-9]{4,8}$/.test(r) ? r : null }
+  function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint32Array(5); crypto.getRandomValues(b); return [...b].map((x) => a[x % a.length]).join('') }
+  const inviteUrl = () => `${location.origin}${location.pathname}?room=${NET.room}`
+  function loadSb() {
+    if (window.supabase) return Promise.resolve()
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script')
+      s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+      s.onload = resolve; s.onerror = reject; document.head.appendChild(s)
+    })
+  }
+  function toast(html, buttons = [], ms = 6000) {
+    const t = $('toast')
+    t.innerHTML = `<div>${html}</div>` + (buttons.length ? `<div class="tbtns">${buttons.map((b, i) => `<button data-i="${i}" class="${i ? 'ghost' : 'gold'}">${b.label}</button>`).join('')}</div>` : '')
+    t.hidden = false
+    t.querySelectorAll('button').forEach((el) => { el.onclick = () => { t.hidden = true; buttons[el.dataset.i].on?.() } })
+    clearTimeout(toast.timer)
+    if (ms) toast.timer = setTimeout(() => { t.hidden = true }, ms)
+  }
+
+  async function joinRoom(code, host) {
+    const p = setup.players[0]
+    if (!p.name.trim()) {
+      toast('Please type <b>your name</b> first, so your family knows who you are.')
+      document.querySelector('#playerRows input')?.focus()
+      return
+    }
+    audio()
+    $('online').disabled = true
+    try { await loadSb() } catch { $('online').disabled = false; toast('Could not connect. Please check your internet.'); return }
+    $('online').disabled = false
+    sb ||= window.supabase.createClient(SB_URL, SB_KEY)
+    NET.room = code
+    NET.host = host || sessionStorage.getItem('vp_host_' + code) === '1'
+    if (NET.host) sessionStorage.setItem('vp_host_' + code, '1')
+    NET.me = { id: myId(), title: p.title, name: p.name.trim(), kind: kindOf(p), at: Number(sessionStorage.getItem('vp_at_' + code)) || Date.now(), host: NET.host, voice: false }
+    sessionStorage.setItem('vp_at_' + code, String(NET.me.at))
+    try { localStorage.setItem(SETUP, JSON.stringify(setup)) } catch { /* ignore */ }
+    history.replaceState(null, '', '?room=' + code)
+    ch = sb.channel('vp:' + code, { config: { broadcast: { self: false }, presence: { key: NET.me.id } } })
+    ch.on('presence', { event: 'sync' }, onPresence)
+    ch.on('broadcast', { event: 'msg' }, ({ payload }) => onMsg(payload))
+    ch.subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') { await ch.track(NET.me); send({ t: 'hello' }) }
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') toast('Connection problem. Trying again…')
+    })
+    showLobby()
+  }
+  function send(m) { ch?.send({ type: 'broadcast', event: 'msg', payload: { ...m, from: NET.me.id } }) }
+  function leaveRoom() {
+    voiceStop(true)
+    ch?.unsubscribe(); ch = null
+    NET.room = null; NET.peers.clear(); NET.queue = []
+    JOIN = null
+    history.replaceState(null, '', location.pathname)
+    $('lobby').hidden = true; $('netBar').hidden = true
+    if (S?.online) S = null
+    toSetup(true)
+  }
+  const people = () => [...NET.peers.values()].sort((a, b) => (b.host - a.host) || (a.at - b.at))
+
+  function onPresence() {
+    NET.peers.clear()
+    const st = ch.presenceState()
+    for (const k of Object.keys(st)) { const m = st[k][0]; if (m) NET.peers.set(m.id, m) }
+    renderLobby()
+    if (online()) { renderPlayers(); renderNetBar() }
+  }
+  function showLobby() {
+    $('lobby').hidden = false
+    $('roomCode').textContent = NET.room
+    renderLobby()
+  }
+  function renderLobby() {
+    if ($('lobby').hidden) return
+    const list = people()
+    $('lobbyList').innerHTML = list.map((p, i) => `<div class="lrow">${avatar({ ...p, color: COLORS[i % 4] })}<span>${esc(nameOf(p, i))}${p.id === NET.me.id ? ' <small>(you)</small>' : ''}</span>${p.host ? '<em>host</em>' : ''}</div>`).join('')
+      || '<p class="hint">Connecting…</p>'
+    $('lobbyStart').hidden = !NET.host
+    $('lobbyStart').disabled = list.length < 2
+    $('lobbyStart').textContent = list.length < 2 ? 'Waiting for someone to join…' : `Start game with ${Math.min(4, list.length)} players ▶`
+    $('lobbyWait').hidden = NET.host
+  }
+  function hostStart() {
+    const list = people().slice(0, 4)
+    if (list.length < 2) return
+    S = {
+      online: true, seq: 0, turn: 0, sixes: 0, winner: null, needOne: setup.needOne, exact: setup.exact,
+      players: list.map((p, i) => ({ id: p.id, title: p.title, name: p.name, kind: p.kind, color: COLORS[i], cpu: false, pos: 0 })),
+    }
+    send({ t: 'start', state: S })
+    $('lobby').hidden = true
+    startGame()
+  }
+  function adopt(state) {
+    S = state
+    $('lobby').hidden = true
+    startGame()
+  }
+  function onMsg(m) {
+    if (m.to && m.to !== NET.me.id) return
+    switch (m.t) {
+      case 'hello':
+        if (NET.host && online()) send({ t: 'state', to: m.from, state: S })
+        break
+      case 'start':
+        NET.queue = []
+        adopt(m.state)
+        break
+      case 'state':
+        if (!busy && (!S || !S.online || m.state.seq >= S.seq)) adopt(m.state)
+        break
+      case 'roll':
+        NET.queue.push(m)
+        drain()
+        break
+      case 'voice-on':
+        if (!VOICE.on) toast(`🎙️ <b>${esc(peerName(m.from))}</b> wants to talk while you play.`, [{ label: 'Join voice', on: voiceStart }, { label: 'Not now' }], 15000)
+        break
+      case 'voice-off':
+        dropPeer(m.from)
+        break
+      case 'rtc':
+        onRtc(m)
+        break
+    }
+  }
+  function peerName(id) { const p = NET.peers.get(id); return p ? nameOf(p, 0) : 'Someone' }
+  function drain() {
+    while (!busy && NET.queue.length && S) {
+      const m = NET.queue.shift()
+      if (m.seq === S.seq && m.turn === S.turn) { play(m.v); return }
+    }
+  }
+  function onlineRoll() {
+    if (busy || !online() || S.winner != null || S.players[S.turn].id !== NET.me.id) return
+    const buf = new Uint32Array(1); crypto.getRandomValues(buf)
+    const v = 1 + (buf[0] % 6)
+    send({ t: 'roll', v, seq: S.seq, turn: S.turn })
+    play(v)
+  }
+  function renderNetBar() {
+    $('netBar').hidden = !online()
+    if (!online()) return
+    $('netRoom').textContent = NET.room
+    const here = S.players.filter((p) => NET.peers.has(p.id)).length
+    $('netPeople').textContent = `${here}/${S.players.length} online`
+    $('voice').textContent = VOICE.on ? '📞 Leave voice' : '🎙️ Voice chat'
+    $('voice').classList.toggle('on', VOICE.on)
+    $('mute').hidden = !VOICE.on
+    $('mute').textContent = VOICE.muted ? '🔇 Unmute' : '🎤 Mute'
+  }
+
+  // ---------- voice chat: WebRTC audio, only between people who both tapped "Voice chat" ----------
+  const VOICE = { on: false, muted: false, stream: null, pcs: new Map(), audio: new Map(), ice: new Map() }
+  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
+  async function voiceStart() {
+    if (VOICE.on || !ch) return
+    if (!navigator.mediaDevices?.getUserMedia) { toast('Voice chat is not supported in this browser.'); return }
+    try {
+      VOICE.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    } catch { toast('Microphone permission was not given, so voice chat is off.'); return }
+    VOICE.on = true; VOICE.muted = false
+    NET.me.voice = true
+    await ch.track(NET.me)
+    send({ t: 'voice-on' })
+    // call everyone who already has voice on; they agreed when they turned it on
+    for (const [id, p] of NET.peers) if (id !== NET.me.id && p.voice) callPeer(id)
+    renderNetBar(); renderPlayers()
+    toast('🎙️ Voice is on. Others hear you once they join voice too.')
+  }
+  function voiceStop(silent) {
+    if (!VOICE.on) return
+    VOICE.stream?.getTracks().forEach((t) => t.stop())
+    for (const id of [...VOICE.pcs.keys()]) dropPeer(id)
+    VOICE.on = false; VOICE.stream = null
+    NET.me.voice = false
+    if (ch) { ch.track(NET.me); if (!silent) send({ t: 'voice-off' }) }
+    renderNetBar(); renderPlayers()
+  }
+  function makePc(id) {
+    const pc = new RTCPeerConnection({ iceServers: ICE })
+    VOICE.stream.getTracks().forEach((t) => pc.addTrack(t, VOICE.stream))
+    pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'rtc', to: id, ice: e.candidate.toJSON() }) }
+    pc.ontrack = (e) => {
+      let a = VOICE.audio.get(id)
+      if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.appendChild(a); VOICE.audio.set(id, a) }
+      a.srcObject = e.streams[0]
+      a.play().catch(() => {})
+    }
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') { dropPeer(id); toast(`Could not connect voice with ${esc(peerName(id))}. Your networks may block it.`) } renderPlayers() }
+    VOICE.pcs.set(id, pc)
+    return pc
+  }
+  async function callPeer(id) {
+    const pc = makePc(id)
+    await pc.setLocalDescription(await pc.createOffer())
+    send({ t: 'rtc', to: id, sdp: pc.localDescription.toJSON() })
+  }
+  async function flushIce(id) {
+    const pc = VOICE.pcs.get(id), list = VOICE.ice.get(id) || []
+    VOICE.ice.delete(id)
+    for (const c of list) await pc.addIceCandidate(c).catch(() => {})
+  }
+  async function onRtc(m) {
+    if (!VOICE.on) return // no consent on this side: never answer
+    let pc = VOICE.pcs.get(m.from)
+    try {
+      if (m.sdp?.type === 'offer') {
+        if (pc) dropPeer(m.from)
+        pc = makePc(m.from)
+        await pc.setRemoteDescription(m.sdp)
+        await pc.setLocalDescription(await pc.createAnswer())
+        send({ t: 'rtc', to: m.from, sdp: pc.localDescription.toJSON() })
+        await flushIce(m.from)
+      } else if (m.sdp?.type === 'answer' && pc) {
+        await pc.setRemoteDescription(m.sdp)
+        await flushIce(m.from)
+      } else if (m.ice) {
+        if (pc && pc.remoteDescription) await pc.addIceCandidate(m.ice).catch(() => {})
+        else VOICE.ice.set(m.from, [...(VOICE.ice.get(m.from) || []), m.ice])
+      }
+    } catch { /* a bad or late message; the next offer recovers */ }
+  }
+  function dropPeer(id) {
+    VOICE.pcs.get(id)?.close(); VOICE.pcs.delete(id)
+    const a = VOICE.audio.get(id); if (a) { a.srcObject = null; a.remove(); VOICE.audio.delete(id) }
+    VOICE.ice.delete(id)
+  }
+  function toggleMute() {
+    if (!VOICE.stream) return
+    VOICE.muted = !VOICE.muted
+    VOICE.stream.getAudioTracks().forEach((t) => { t.enabled = !VOICE.muted })
+    renderNetBar()
+  }
 
   // test hook (used only for automated play-testing)
-  window.__vp = { get state() { return S }, get busy() { return busy }, cellXY, LADDERS, SNAKES, play }
+  window.__vp = { get state() { return S }, get busy() { return busy }, net: NET, voice: VOICE, cellXY, LADDERS, SNAKES, play }
   init()
 })()
