@@ -222,3 +222,37 @@ body.flat { --tilt: 0deg; }
 .tbtns .gold { background: linear-gradient(180deg, #ffe28f, var(--gold)); color: var(--ink); border: 0; }
 .tbtns .ghost { background: rgba(255, 255, 255, .08); }
 @keyframes up { from { transform: translate(-50%, 20px); opacity: 0; } }
+
+/* ---------- chat ---------- */
+.cbadge { display: inline-block; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 5px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; vertical-align: middle; }
+.chatBox { position: fixed; z-index: 35; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(94vw, 390px); height: min(72vh, 560px); display: flex; flex-direction: column;
+  background: rgba(28, 14, 62, .97); border: 1px solid rgba(245, 197, 66, .45); border-radius: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); overflow: hidden; animation: chatIn .22s ease; }
+@media (max-width: 520px) { .chatBox { right: 3vw; left: 3vw; width: auto; } }
+@keyframes chatIn { from { transform: translateY(24px); opacity: 0; } }
+.chatHead { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.chatHead b { color: var(--gold); font-size: 16px; } .chatHead .hint { margin: 0; flex: 1; font-size: 12px; }
+.chatHead button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); }
+.chatList { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.cm { display: flex; align-items: flex-end; gap: 7px; max-width: 86%; }
+.cm.mine { align-self: flex-end; flex-direction: row-reverse; }
+.cm .av { width: 28px; height: 28px; }
+.cb { padding: 7px 11px 5px; border-radius: 16px 16px 16px 4px; background: rgba(255, 255, 255, .1); font-size: 14.5px; line-height: 1.35; word-break: break-word; }
+.cm.mine .cb { border-radius: 16px 16px 4px 16px; background: linear-gradient(180deg, #ffe08a, var(--gold)); color: var(--ink); }
+.cb b { display: block; font-size: 12px; color: var(--gold); margin-bottom: 1px; }
+.cb i { display: block; font-style: normal; font-size: 10.5px; opacity: .6; text-align: right; margin-top: 2px; }
+.cb.big span { font-size: 32px; line-height: 1.15; }
+.cb.big { background: transparent !important; padding: 0 4px; }
+.quick { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 4px; scrollbar-width: none; }
+.quick::-webkit-scrollbar { display: none; }
+.quick .q { flex: none; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 18px; }
+.quick .q.p { font-size: 13px; }
+.chatForm { display: flex; gap: 8px; padding: 8px 10px 12px; }
+.chatForm input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255, 255, 255, .95); color: var(--ink); }
+.chatForm button { width: 46px; border: 0; border-radius: 50%; font-size: 18px; color: var(--ink); background: linear-gradient(180deg, #ffe28f, var(--gold)); }
+.bubbles { position: fixed; z-index: 34; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(92vw, 420px); display: grid; gap: 6px; pointer-events: none; }
+.bubble { pointer-events: auto; display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; border-radius: 16px; border: 1px solid rgba(245, 197, 66, .5); background: rgba(35, 18, 77, .95); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); font-size: 14px; animation: drop .25s ease; transition: opacity .4s, transform .4s; }
+.bubble .av { width: 28px; height: 28px; } .bubble b { color: var(--gold); }
+.bubble.out { opacity: 0; transform: translateY(-10px); }
+@keyframes drop { from { transform: translateY(-14px); opacity: 0; } }
+.floatEmoji { position: fixed; z-index: 45; bottom: 18vh; font-size: 64px; pointer-events: none; animation: floatUp 2.5s ease-out forwards; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .4)); }
+@keyframes floatUp { 0% { transform: translateY(40px) scale(.4); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 100% { transform: translateY(-50vh) scale(1); opacity: 0; } }

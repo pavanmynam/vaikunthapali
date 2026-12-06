@@ -130,6 +130,7 @@
     rattle() { for (let i = 0; i < 7; i++) noise({ dur: 0.03, type: 'bandpass', freq: 2500 + Math.random() * 2500, q: 2, vol: 0.25, when: i * 0.11 + Math.random() * 0.05 }) },
     land() { tone(140, 0.1, 'sine', 0.35, 0, 80); noise({ dur: 0.05, type: 'bandpass', freq: 2200, q: 3, vol: 0.2 }) },
     win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(f, 0.3, 'triangle', 0.13, i * 0.13); tone(f * 2, 0.4, 'sine', 0.04, i * 0.13) }) },
+    msg() { tone(880, 0.09, 'sine', 0.12); tone(1320, 0.12, 'sine', 0.1, 0.08) },
     no() { tone(220, 0.16, 'square', 0.05, 0, 150) },
   }
 
@@ -786,6 +787,7 @@
     $('voice').onclick = () => (VOICE.on ? voiceStop() : voiceStart())
     $('mute').onclick = toggleMute
     $('netShare').onclick = () => $('shareLink').onclick()
+    initChat()
     $('resume').onclick = () => { const s = loadSaved(); if (s) { audio(); S = s; startGame() } }
     $('dice').onclick = () => { if (!S) return; if (online()) onlineRoll(); else if (!S.players[S.turn].cpu) play() }
     $('sound').onclick = () => { soundOn = !soundOn; localStorage.setItem('vp_sound', soundOn ? 'on' : 'off'); $('sound').textContent = soundOn ? '🔊' : '🔇'; if (soundOn) sfx.step() }
@@ -810,7 +812,7 @@
     // First visit: the rules are open so new players can read them.
     if (!localStorage.getItem('vp_seen_rules')) { $('rulesBox').open = true; localStorage.setItem('vp_seen_rules', '1') }
     document.addEventListener('keydown', (e) => {
-      if ((e.key === ' ' || e.key === 'Enter') && !$('game').hidden && $('win').hidden && $('menuBox').hidden && $('helpBox').hidden && e.target.tagName !== 'BUTTON') {
+      if ((e.key === ' ' || e.key === 'Enter') && !$('game').hidden && $('win').hidden && $('menuBox').hidden && $('helpBox').hidden && !['BUTTON', 'INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) && $('chatBox').hidden) {
         e.preventDefault(); if (online()) onlineRoll(); else if (!S.players[S.turn].cpu) play()
       }
     })
@@ -826,7 +828,7 @@
   const SB_URL = 'https://brdqywvokonahwyvjpue.supabase.co'
   const SB_KEY = 'sb_publishable_JltWRwKZ5S19WNLU5CisaA_sjmlfpWF' // public key, safe in the browser
   let sb = null, ch = null
-  const NET = { room: null, me: null, host: false, peers: new Map(), queue: [] }
+  const NET = { room: null, me: null, host: false, peers: new Map(), queue: [], ready: false, outbox: [], asked: 0 }
   const online = () => !!(S && S.online && NET.room)
   function myId() {
     let id = sessionStorage.getItem('vp_me')
@@ -872,20 +874,33 @@
     sessionStorage.setItem('vp_at_' + code, String(NET.me.at))
     try { localStorage.setItem(SETUP, JSON.stringify(setup)) } catch { /* ignore */ }
     history.replaceState(null, '', '?room=' + code)
+    try { CHAT.list = JSON.parse(sessionStorage.getItem(chatKey()) || '[]') } catch { CHAT.list = [] }
+    CHAT.unread = 0; updateBadge()
     ch = sb.channel('vp:' + code, { config: { broadcast: { self: false }, presence: { key: NET.me.id } } })
     ch.on('presence', { event: 'sync' }, onPresence)
     ch.on('broadcast', { event: 'msg' }, ({ payload }) => onMsg(payload))
     ch.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') { await ch.track(NET.me); send({ t: 'hello' }) }
+      if (status === 'SUBSCRIBED') {
+        NET.ready = true
+        await ch.track(NET.me)
+        send({ t: 'hello' })
+        // anything typed before the room connection was ready goes out now
+        for (const m of NET.outbox.splice(0)) ch.send({ type: 'broadcast', event: 'msg', payload: m })
+      } else NET.ready = false
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') toast('Connection problem. Trying again…')
     })
     showLobby()
   }
-  function send(m) { ch?.send({ type: 'broadcast', event: 'msg', payload: { ...m, from: NET.me.id } }) }
+  function send(m) {
+    const payload = { ...m, from: NET.me.id }
+    if (!ch || !NET.ready) { NET.outbox.push(payload); return }
+    ch.send({ type: 'broadcast', event: 'msg', payload })
+  }
   function leaveRoom() {
     voiceStop(true)
+    closeChat(); CHAT.list = []; CHAT.unread = 0; updateBadge()
     ch?.unsubscribe(); ch = null
-    NET.room = null; NET.peers.clear(); NET.queue = []
+    NET.room = null; NET.peers.clear(); NET.queue = []; NET.ready = false; NET.outbox = []
     JOIN = null
     history.replaceState(null, '', location.pathname)
     $('lobby').hidden = true; $('netBar').hidden = true
@@ -900,6 +915,9 @@
     for (const k of Object.keys(st)) { const m = st[k][0]; if (m) NET.peers.set(m.id, m) }
     renderLobby()
     if (online()) { renderPlayers(); renderNetBar() }
+    // the game started but this device missed the message: ask the host for it
+    const host = people().find((x) => x.host)
+    if (!NET.host && host?.playing && !online() && Date.now() - NET.asked > 3000) { NET.asked = Date.now(); send({ t: 'hello' }) }
   }
   function showLobby() {
     $('lobby').hidden = false
@@ -924,6 +942,8 @@
       players: list.map((p, i) => ({ id: p.id, title: p.title, name: p.name, kind: p.kind, color: COLORS[i], cpu: false, pos: 0 })),
     }
     send({ t: 'start', state: S })
+    NET.me.playing = true
+    ch.track(NET.me)
     $('lobby').hidden = true
     startGame()
   }
@@ -958,6 +978,9 @@
       case 'rtc':
         onRtc(m)
         break
+      case 'chat':
+        if (m.m && typeof m.m.text === 'string' && m.m.id === m.from) addChat({ ...m.m, text: m.m.text.slice(0, 200), name: String(m.m.name || 'Someone').slice(0, 30) }, false)
+        break
     }
   }
   function peerName(id) { const p = NET.peers.get(id); return p ? nameOf(p, 0) : 'Someone' }
@@ -984,6 +1007,85 @@
     $('voice').classList.toggle('on', VOICE.on)
     $('mute').hidden = !VOICE.on
     $('mute').textContent = VOICE.muted ? '🔇 Unmute' : '🎤 Mute'
+  }
+
+  // ---------- text chat: messages go through the same Realtime room, so chat works wherever the game works ----------
+  const CHAT = { list: [], unread: 0 }
+  const QUICK = ['👍', '😂', '😮', '🙏', '🔥', '👏']
+  const PHRASES = ['Your turn! 🎲', 'Nice ladder! 🪜', 'Oh no, snake! 🐍', 'Well played 👏', 'Hurry up 😄', 'Good luck! 🍀']
+  const chatKey = () => 'vp_chat_' + NET.room
+  const emojiOnly = (t) => /^(\p{Extended_Pictographic}️?(‍\p{Extended_Pictographic}️?)*){1,3}$/u.test(t)
+  function chatColor(id) { return S?.players?.find((x) => x.id === id)?.color || COLORS[Math.max(0, people().findIndex((x) => x.id === id)) % 4] }
+  function openChat() {
+    $('chatBox').hidden = false
+    CHAT.unread = 0; updateBadge()
+    renderChat()
+    setTimeout(() => { if (matchMedia('(hover: hover)').matches) $('chatInput').focus() }, 50)
+  }
+  function closeChat() { $('chatBox').hidden = true }
+  function updateBadge() {
+    for (const id of ['chatBadge', 'lobbyChatBadge']) {
+      const b = $(id); if (!b) continue
+      b.hidden = !CHAT.unread; b.textContent = CHAT.unread > 9 ? '9+' : CHAT.unread
+    }
+  }
+  function renderChat() {
+    if ($('chatBox').hidden) return
+    const list = $('chatList')
+    list.innerHTML = CHAT.list.length ? CHAT.list.map((m) => {
+      const mine = m.id === NET.me?.id
+      const big = emojiOnly(m.text)
+      const time = new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      return `<div class="cm ${mine ? 'mine' : ''}">${mine ? '' : avatar({ kind: m.kind, color: chatColor(m.id) })}
+        <div class="cb ${big ? 'big' : ''}">${mine ? '' : `<b>${esc(m.name)}</b>`}<span>${esc(m.text)}</span><i>${time}</i></div></div>`
+    }).join('') : '<p class="hint" style="text-align:center">Say hello 👋 Messages go to everyone in this room.</p>'
+    list.scrollTop = list.scrollHeight
+  }
+  function addChat(m, mine) {
+    if (CHAT.list.some((x) => x.at === m.at && x.id === m.id)) return
+    CHAT.list.push(m)
+    if (CHAT.list.length > 80) CHAT.list.shift()
+    try { sessionStorage.setItem(chatKey(), JSON.stringify(CHAT.list)) } catch { /* ignore */ }
+    if (emojiOnly(m.text)) floatEmoji(m.text)
+    if (!mine) {
+      sfx.msg()
+      if ($('chatBox').hidden) { CHAT.unread++; updateBadge(); if (!emojiOnly(m.text)) bubble(m) }
+    }
+    renderChat()
+  }
+  function sendChat(text) {
+    text = String(text || '').trim().slice(0, 200)
+    if (!text || !ch || !NET.me) return
+    const m = { id: NET.me.id, name: nameOf(NET.me, 0), kind: NET.me.kind, text, at: Date.now() }
+    send({ t: 'chat', m })
+    addChat(m, true)
+  }
+  function floatEmoji(text) {
+    const e = document.createElement('div')
+    e.className = 'floatEmoji'; e.textContent = text
+    e.style.left = (15 + Math.random() * 70) + 'vw'
+    document.body.appendChild(e)
+    setTimeout(() => e.remove(), 2600)
+  }
+  function bubble(m) {
+    const box = $('bubbles')
+    const b = document.createElement('button')
+    b.className = 'bubble'
+    b.innerHTML = `${avatar({ kind: m.kind, color: chatColor(m.id) })}<span><b>${esc(m.name)}</b> ${esc(m.text)}</span>`
+    b.onclick = () => { b.remove(); openChat() }
+    box.appendChild(b)
+    while (box.children.length > 3) box.firstChild.remove()
+    setTimeout(() => b.classList.add('out'), 4200)
+    setTimeout(() => b.remove(), 4700)
+  }
+  function initChat() {
+    $('quick').innerHTML = QUICK.map((q) => `<button type="button" class="q">${q}</button>`).join('') +
+      PHRASES.map((q) => `<button type="button" class="q p">${q}</button>`).join('')
+    $('quick').onclick = (e) => { const b = e.target.closest('.q'); if (b) sendChat(b.textContent) }
+    $('chatForm').onsubmit = (e) => { e.preventDefault(); sendChat($('chatInput').value); $('chatInput').value = '' }
+    $('chatBtn').onclick = openChat
+    $('lobbyChat').onclick = openChat
+    $('chatClose').onclick = closeChat
   }
 
   // ---------- voice chat: WebRTC audio, only between people who both tapped "Voice chat" ----------

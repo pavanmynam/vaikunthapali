@@ -76,7 +76,7 @@
 
     <div id="netBar" class="netBar" hidden>
       <span class="room">🌐 Room <b id="netRoom"></b> · <span id="netPeople"></span></span>
-      <span class="nbtns"><button id="netShare" title="Invite">📤</button><button id="voice">🎙️ Voice chat</button><button id="mute" hidden>🎤 Mute</button></span>
+      <span class="nbtns"><button id="netShare" title="Invite">📤</button><button id="chatBtn">💬 Chat<span id="chatBadge" class="cbadge" hidden></span></button><button id="voice">🎙️ Voice chat</button><button id="mute" hidden>🎤 Mute</button></span>
     </div>
     <div class="layout">
       <div class="stage">
@@ -145,9 +145,17 @@
       <button class="btn gold" id="lobbyStart">Start game ▶</button>
       <p class="hint" id="lobbyWait" hidden>Waiting for the host to start the game…</p>
       <p class="hint small">🎙️ Voice chat: once the game starts, tap <b>Voice chat</b>. You only hear each other when <b>both</b> of you turn it on.</p>
+      <button class="btn ghost" id="lobbyChat">💬 Chat<span id="lobbyChatBadge" class="cbadge" hidden></span></button>
       <button class="btn link" id="lobbyLeave">Leave room</button>
     </div>
   </div>
+  <div id="chatBox" class="chatBox" hidden>
+    <div class="chatHead"><b>💬 Chat</b><span class="hint">Everyone in the room sees this</span><button id="chatClose" aria-label="Close chat">✕</button></div>
+    <div id="chatList" class="chatList"></div>
+    <div id="quick" class="quick"></div>
+    <form id="chatForm" class="chatForm"><input id="chatInput" maxlength="200" placeholder="Type a message…" autocomplete="off" enterkeyhint="send" /><button type="submit" aria-label="Send">➤</button></form>
+  </div>
+  <div id="bubbles" class="bubbles"></div>
   <div id="toast" class="toast" hidden></div>
   <canvas id="confetti"></canvas>
 
