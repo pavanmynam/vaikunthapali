@@ -271,3 +271,8 @@ body.flat { --tilt: 0deg; }
 .botPick .hint { margin: 0 0 8px; }
 .botPick .count { margin-bottom: 8px; }
 .botPick .count button { font-size: 17px; padding: 6px; }
+
+/* Credit line: "Game designed by JK Games" */
+.credit { margin: 18px 0 4px; text-align: center; font-size: 13px; color: rgba(255, 255, 255, .55); }
+.credit a { color: var(--gold); font-weight: 600; text-decoration: none; }
+.credit a:hover, .credit a:focus { text-decoration: underline; }
