@@ -1,35 +1,39 @@
-// వైకుంఠపాళి (Paramapadam) – snakes & ladders, Telugu style.
-// Plain JS, no build step. Pass-and-play on one phone, any player can be the computer.
+// Vaikunthapali (Paramapadam) – snakes & ladders, the ancient game of virtues and vices.
+// Plain JS, no build step. Pass-and-play on one device; any player can be the computer.
 (() => {
   'use strict'
 
-  // Ladders: good qualities lift you up. Snakes: bad qualities pull you down.
+  // Ladders: virtues lift you up. Snakes: vices pull you down.
   const LADDERS = [
-    { from: 4, to: 25, te: 'దానం', en: 'Charity' },
-    { from: 13, to: 46, te: 'భక్తి', en: 'Devotion' },
-    { from: 33, to: 49, te: 'సత్యం', en: 'Truth' },
-    { from: 42, to: 63, te: 'దయ', en: 'Kindness' },
-    { from: 50, to: 69, te: 'ఓర్పు', en: 'Patience' },
-    { from: 62, to: 81, te: 'విద్య', en: 'Learning' },
-    { from: 74, to: 92, te: 'ధర్మం', en: 'Righteousness' },
+    { from: 4, to: 25, en: 'Charity' },
+    { from: 13, to: 46, en: 'Devotion' },
+    { from: 33, to: 49, en: 'Truth' },
+    { from: 42, to: 63, en: 'Kindness' },
+    { from: 50, to: 69, en: 'Patience' },
+    { from: 62, to: 81, en: 'Learning' },
+    { from: 74, to: 92, en: 'Righteousness' },
   ]
   const SNAKES = [
-    { from: 27, to: 5, te: 'కోపం', en: 'Anger' },
-    { from: 40, to: 3, te: 'అసూయ', en: 'Envy' },
-    { from: 43, to: 18, te: 'అబద్ధం', en: 'Lying' },
-    { from: 54, to: 31, te: 'దురాశ', en: 'Greed' },
-    { from: 66, to: 45, te: 'గర్వం', en: 'Pride' },
-    { from: 76, to: 58, te: 'సోమరితనం', en: 'Laziness' },
-    { from: 89, to: 53, te: 'మోసం', en: 'Cheating' },
-    { from: 99, to: 41, te: 'అహంకారం', en: 'Ego' },
+    { from: 27, to: 5, en: 'Anger' },
+    { from: 40, to: 3, en: 'Envy' },
+    { from: 43, to: 18, en: 'Lying' },
+    { from: 54, to: 31, en: 'Greed' },
+    { from: 66, to: 45, en: 'Pride' },
+    { from: 76, to: 58, en: 'Laziness' },
+    { from: 89, to: 53, en: 'Cheating' },
+    { from: 99, to: 41, en: 'Ego' },
   ]
   const JUMP = new Map([...LADDERS.map((l) => [l.from, { ...l, kind: 'ladder' }]), ...SNAKES.map((s) => [s.from, { ...s, kind: 'snake' }])])
-  const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fb8c00']
-  const DEFAULT_NAMES = ['అమ్మ', 'నాన్న', 'అక్క', 'తమ్ముడు']
-  const SNAKE_COLORS = [['#2e7d32', '#a5d6a7'], ['#6a1b9a', '#ce93d8'], ['#c62828', '#ffab91'], ['#00695c', '#80cbc4'], ['#ef6c00', '#ffe082'], ['#283593', '#9fa8da'], ['#4e342e', '#bcaaa4'], ['#ad1457', '#f48fb1']]
-  const SAVE = 'vaikunthapali_v1'
+  const COLORS = ['#e53935', '#1e88e5', '#2e9d4f', '#f9a825']
+  const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Master', '']
+  const DEFAULT_TITLES = ['Mr.', 'Mrs.', 'Mr.', 'Mrs.']
+  // [body, pattern] – python green, brown, krait, coral red, teal, royal purple, sand, deep blue
+  const SNAKE_SKIN = [['#2f6b2a', '#a5d66a'], ['#4a3018', '#d9ad6a'], ['#151515', '#f2c230'], ['#8e1b1b', '#ff9a72'], ['#1d5563', '#86e0d3'], ['#4a148c', '#d6a3ec'], ['#6d4c2f', '#ffd28a'], ['#0d3b66', '#93d2f0']]
+  const SAVE = 'vaikunthapali_v2'
+  const SETUP = 'vp_setup2'
   const $ = (id) => document.getElementById(id)
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // ---------- board geometry (percent of board) ----------
   function cellXY(n) {
@@ -39,36 +43,95 @@
     return { x: col * 10 + 5, y: (9 - row) * 10 + 5 }
   }
 
-  // ---------- sound (tiny Web Audio beeps, no files) ----------
+  // ---------- sound: everything is synthesised with Web Audio, no files ----------
   let soundOn = localStorage.getItem('vp_sound') !== 'off'
-  let ac = null
-  function tone(freq, dur = 0.08, type = 'sine', vol = 0.12, when = 0) {
-    if (!soundOn) return
+  let ac = null, noiseBuf = null
+  function audio() {
+    if (!soundOn) return null
     try {
       ac ||= new (window.AudioContext || window.webkitAudioContext)()
-      const t = ac.currentTime + when
-      const o = ac.createOscillator(), g = ac.createGain()
-      o.type = type; o.frequency.setValueAtTime(freq, t)
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02)
-    } catch { /* no audio */ }
+      if (ac.state === 'suspended') ac.resume()
+      if (!noiseBuf) {
+        noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
+        const d = noiseBuf.getChannelData(0)
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+      }
+      return ac
+    } catch { return null }
   }
+  function out(a, pan) {
+    if (!pan || !a.createStereoPanner) return a.destination
+    const p = a.createStereoPanner(); p.pan.value = pan; p.connect(a.destination); return p
+  }
+  function tone(freq, dur = 0.08, type = 'sine', vol = 0.12, when = 0, slideTo = 0, pan = 0) {
+    const a = audio(); if (!a) return
+    const t = a.currentTime + when
+    const o = a.createOscillator(), g = a.createGain()
+    o.type = type; o.frequency.setValueAtTime(freq, t)
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur)
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    o.connect(g).connect(out(a, pan)); o.start(t); o.stop(t + dur + 0.03)
+  }
+  function noise({ dur = 0.1, type = 'bandpass', freq = 800, q = 1, vol = 0.2, when = 0, attack = 0.005, pan = 0, sweepTo = 0 }) {
+    const a = audio(); if (!a) return null
+    const t = a.currentTime + when
+    const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true
+    const f = a.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur)
+    const g = a.createGain()
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    s.connect(f).connect(g).connect(out(a, pan))
+    s.start(t, Math.random()); s.stop(t + dur + 0.05)
+    return g
+  }
+  let foot = 0
   const sfx = {
-    step: () => tone(660, 0.05, 'triangle', 0.08),
-    dice: () => tone(200 + Math.random() * 300, 0.03, 'square', 0.04),
-    ladder: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'triangle', 0.12, i * 0.09)),
-    snake: () => [600, 480, 380, 300, 220].forEach((f, i) => tone(f, 0.14, 'sawtooth', 0.06, i * 0.1)),
-    win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.18, 'triangle', 0.14, i * 0.14)),
-    no: () => tone(180, 0.18, 'square', 0.06),
+    // a person's footstep: soft heel thud + a little scuff, alternating left/right
+    step() {
+      foot ^= 1
+      const pan = foot ? -0.25 : 0.25
+      noise({ dur: 0.11, type: 'lowpass', freq: 380 + Math.random() * 120, q: 0.8, vol: 0.55, pan })
+      tone(85 + Math.random() * 15, 0.07, 'sine', 0.35, 0, 55, pan)
+      noise({ dur: 0.05, type: 'highpass', freq: 2600, vol: 0.05, when: 0.03, pan })
+    },
+    // the computer's pawn ticks instead of walking
+    robot() { tone(940, 0.035, 'square', 0.035); tone(620, 0.04, 'square', 0.03, 0.035) },
+    // one rung of a wooden ladder: knock + creak, rising as you climb
+    rung(k) {
+      tone(240 + k * 22, 0.08, 'triangle', 0.2)
+      noise({ dur: 0.05, type: 'bandpass', freq: 1700 + k * 60, q: 4, vol: 0.18 })
+      noise({ dur: 0.09, type: 'lowpass', freq: 420, vol: 0.3, when: 0.02 })
+    },
+    top() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'sine', 0.12, i * 0.07)) },
+    // a snake: hiss + rattle, then the long slide down
+    hiss(dur) {
+      const a = audio(); if (!a) return
+      const g = noise({ dur: 0.65, type: 'bandpass', freq: 5200, q: 0.9, vol: 0.32, attack: 0.04 })
+      if (g) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = 22; lg.gain.value = 0.12; l.connect(lg).connect(g.gain); l.start(); l.stop(a.currentTime + 0.7) }
+      noise({ dur: dur / 1000, type: 'bandpass', freq: 3800, q: 0.6, vol: 0.14, when: 0.55, attack: 0.15, sweepTo: 900 })
+      tone(520, dur / 1000, 'sawtooth', 0.035, 0.55, 110)
+    },
+    bite() { noise({ dur: 0.08, type: 'highpass', freq: 1800, vol: 0.4 }); tone(320, 0.18, 'square', 0.06, 0, 140) },
+    rattle() { for (let i = 0; i < 7; i++) noise({ dur: 0.03, type: 'bandpass', freq: 2500 + Math.random() * 2500, q: 2, vol: 0.25, when: i * 0.11 + Math.random() * 0.05 }) },
+    land() { tone(140, 0.1, 'sine', 0.35, 0, 80); noise({ dur: 0.05, type: 'bandpass', freq: 2200, q: 3, vol: 0.2 }) },
+    win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(f, 0.3, 'triangle', 0.13, i * 0.13); tone(f * 2, 0.4, 'sine', 0.04, i * 0.13) }) },
+    no() { tone(220, 0.16, 'square', 0.05, 0, 150) },
   }
 
   // ---------- state ----------
-  let setup = { n: 2, players: DEFAULT_NAMES.map((name, i) => ({ name, cpu: i === 1 })), needOne: false, exact: true }
-  let S = null // { players:[{name,color,cpu,pos}], turn, sixes, needOne, exact, winner }
+  const defaultSetup = () => ({ n: 2, players: DEFAULT_TITLES.map((title) => ({ title, name: '', cpu: false })), needOne: false, exact: true })
+  let setup = defaultSetup()
+  let S = null // { players:[{title,name,color,cpu,pos}], turn, sixes, needOne, exact, winner }
   let busy = false
 
   function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* ignore */ } }
   function loadSaved() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.players && s.winner == null ? s : null } catch { return null } }
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
+  function nameOf(p, i) {
+    if (p.cpu) return p.name.trim() || 'Computer'
+    const full = [p.title, p.name.trim()].filter(Boolean).join(' ')
+    return full || `Player ${i + 1}`
+  }
 
   // ---------- setup screen ----------
   function renderSetup() {
@@ -80,10 +143,11 @@
       const row = document.createElement('div')
       row.className = 'prow'
       row.innerHTML = `<span class="dot" style="background:${COLORS[i]}"></span>
-        <input maxlength="14" value="${escapeHtml(p.name)}" placeholder="పేరు · Name" aria-label="Player ${i + 1} name" />
-        <button class="who ${p.cpu ? 'cpu' : ''}">${p.cpu ? '🤖 కంప్యూటర్' : '🙂 మనిషి'}</button>`
+        <select aria-label="Player ${i + 1} title" ${p.cpu ? 'hidden' : ''}>${TITLES.map((t) => `<option value="${t}" ${t === p.title ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>
+        <input maxlength="16" value="${esc(p.name)}" placeholder="${p.cpu ? 'Computer' : 'Your name'}" aria-label="Player ${i + 1} name" autocomplete="off" />
+        <button class="who ${p.cpu ? 'cpu' : ''}">${p.cpu ? '🤖 Computer' : '🙂 Human'}</button>`
+      row.querySelector('select').onchange = (e) => { p.title = e.target.value }
       row.querySelector('input').oninput = (e) => { p.name = e.target.value }
-      row.querySelector('input').onfocus = (e) => e.target.select()
       row.querySelector('.who').onclick = () => { p.cpu = !p.cpu; renderSetup() }
       rows.appendChild(row)
     }
@@ -91,15 +155,13 @@
     $('exact').checked = setup.exact
     $('resume').hidden = !loadSaved()
   }
-  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
 
   function newGame() {
-    const players = setup.players.slice(0, setup.n).map((p, i) => ({
-      name: (p.name || '').trim() || DEFAULT_NAMES[i], color: COLORS[i], cpu: p.cpu, pos: 0,
-    }))
+    audio() // unlock sound on this tap (mobile browsers need a gesture)
+    const players = setup.players.slice(0, setup.n).map((p, i) => ({ title: p.title, name: p.name.trim(), color: COLORS[i], cpu: p.cpu, pos: 0 }))
     if (players.every((p) => p.cpu)) players[0].cpu = false
     S = { players, turn: 0, sixes: 0, needOne: setup.needOne, exact: setup.exact, winner: null }
-    try { localStorage.setItem('vp_setup', JSON.stringify(setup)) } catch { /* ignore */ }
+    try { localStorage.setItem(SETUP, JSON.stringify(setup)) } catch { /* ignore */ }
     startGame()
   }
   function startGame() {
@@ -107,27 +169,30 @@
     $('game').hidden = false
     $('win').hidden = true
     busy = false
+    fillRules()
     renderPlayers(); renderTokens()
-    say(`${who()} గారు, పాచిక వేయండి!`)
     save()
     nextTurnReady()
   }
 
   // ---------- board ----------
+  const snakePts = new Map() // snake head cell -> body points, head to tail
+  const ladderPts = new Map() // ladder foot cell -> rung points, bottom to top
   function buildBoard() {
     const cells = $('cells')
     const vv = new Map()
-    LADDERS.forEach((l) => vv.set(l.from, ['good', l.te]))
-    SNAKES.forEach((s) => vv.set(s.from, ['bad', s.te]))
+    LADDERS.forEach((l) => vv.set(l.from, ['good', l.en]))
+    SNAKES.forEach((s) => vv.set(s.from, ['bad', s.en]))
     for (let r = 9; r >= 0; r--) {
       for (let c = 0; c < 10; c++) {
         const n = r * 10 + (r % 2 === 0 ? c + 1 : 10 - c)
         const d = document.createElement('div')
         if (n === 100) {
           d.className = 'cell home'
-          d.innerHTML = '<span class="om">🛕</span>వైకుంఠం'
+          d.innerHTML = '<span class="om">🛕</span>Vaikuntha'
         } else {
-          d.className = `cell c${(n * 7 + r) % 5}`
+          const band = Math.floor(r / 2) % 2 ? 't' : ''
+          d.className = `cell ${band}${(r + c) % 2 ? 'b' : 'a'}`
           d.textContent = n
           if (vv.has(n)) {
             const [k, t] = vv.get(n)
@@ -141,108 +206,174 @@
   }
 
   function drawArt() {
-    const svg = $('art')
-    let out = '<defs>'
-    SNAKE_COLORS.forEach(([a, b], i) => { out += `<linearGradient id="sg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="${a}"/></linearGradient>` })
-    out += '</defs>'
-    for (const l of LADDERS) out += ladderSvg(cellXY(l.from), cellXY(l.to))
-    SNAKES.forEach((s, i) => { out += snakeSvg(cellXY(s.from), cellXY(s.to), i) })
-    svg.innerHTML = out
+    let defs = `<defs>
+      <filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx=".5" dy=".9" stdDeviation=".45" flood-color="#000" flood-opacity=".45"/></filter>
+      <linearGradient id="wood" x1="0" x2="1"><stop offset="0" stop-color="#6b3f17"/><stop offset=".45" stop-color="#c98a45"/><stop offset="1" stop-color="#7a4818"/></linearGradient>`
+    SNAKE_SKIN.forEach(([body, spot], i) => {
+      defs += `<pattern id="skin${i}" width="1.5" height="1.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="1.5" height="1.5" fill="${body}"/><rect x=".2" y=".2" width="1.05" height="1.05" rx=".35" fill="${spot}" opacity=".55"/></pattern>`
+    })
+    let art = defs + '</defs>'
+    for (const l of LADDERS) art += ladderSvg(l)
+    SNAKES.forEach((s, i) => { art += snakeSvg(s, i) })
+    $('art').innerHTML = art
   }
 
-  function ladderSvg(a, b) {
+  function ladderSvg(l) {
+    const a = cellXY(l.from), b = cellXY(l.to)
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy)
-    const nx = -dy / len * 1.7, ny = dx / len * 1.7
-    // shorten a little so the ends sit inside the squares
-    const sx = a.x + dx * 0.04, sy = a.y + dy * 0.04, ex = b.x - dx * 0.04, ey = b.y - dy * 0.04
-    let s = `<g class="ladder">`
-    const rail = (o) => `<line x1="${sx + nx * o}" y1="${sy + ny * o}" x2="${ex + nx * o}" y2="${ey + ny * o}" stroke="#7a4a12" stroke-width="1.1" stroke-linecap="round"/>`
-    const rungs = Math.max(3, Math.round(len / 3.6))
+    const nx = -dy / len * 1.8, ny = dx / len * 1.8
+    const sx = a.x + dx * 0.03, sy = a.y + dy * 0.03, ex = b.x - dx * 0.03, ey = b.y - dy * 0.03
+    const rungs = Math.max(4, Math.round(len / 3.4))
+    const pts = []
+    let s = '<g filter="url(#lift)">'
     for (let i = 1; i < rungs; i++) {
       const t = i / rungs, x = sx + (ex - sx) * t, y = sy + (ey - sy) * t
-      s += `<line x1="${x + nx}" y1="${y + ny}" x2="${x - nx}" y2="${y - ny}" stroke="#b8792b" stroke-width=".8" stroke-linecap="round"/>`
+      pts.push({ x, y })
+      s += `<line x1="${x + nx}" y1="${y + ny}" x2="${x - nx}" y2="${y - ny}" stroke="#8b5523" stroke-width="1" stroke-linecap="round"/>
+        <line x1="${x + nx}" y1="${y + ny - 0.22}" x2="${x - nx}" y2="${y - ny - 0.22}" stroke="#e2a965" stroke-width=".35" stroke-linecap="round"/>`
     }
-    s += `<g opacity=".25">${rail(1).replace('#7a4a12', '#000').replace('1.1', '1.6')}${rail(-1).replace('#7a4a12', '#000').replace('1.1', '1.6')}</g>`
-    s += rail(1) + rail(-1) + '</g>'
-    return s
+    for (const o of [1, -1]) {
+      s += `<line x1="${sx + nx * o}" y1="${sy + ny * o}" x2="${ex + nx * o}" y2="${ey + ny * o}" stroke="url(#wood)" stroke-width="1.25" stroke-linecap="round"/>
+        <line x1="${sx + nx * o - 0.25}" y1="${sy + ny * o - 0.2}" x2="${ex + nx * o - 0.25}" y2="${ey + ny * o - 0.2}" stroke="#f3c48a" stroke-width=".3" stroke-linecap="round" opacity=".7"/>`
+    }
+    ladderPts.set(l.from, pts)
+    return s + '</g>'
   }
 
-  function snakeSvg(head, tail, i) {
+  function snakeSvg(sn, i) {
+    const head = cellXY(sn.from), tail = cellXY(sn.to)
     const dx = tail.x - head.x, dy = tail.y - head.y, len = Math.hypot(dx, dy)
     const nx = -dy / len, ny = dx / len
-    const waves = Math.max(1.5, len / 14), amp = Math.min(3.2, 1.4 + len / 25)
-    const pts = []
-    const N = 40
+    const waves = Math.max(1.5, len / 14), amp = Math.min(3.4, 1.4 + len / 24)
+    const N = 70, pts = []
     for (let k = 0; k <= N; k++) {
       const t = k / N
-      const fade = Math.sin(Math.PI * Math.min(1, t * 1.15)) // calmer near head and tail
+      const fade = Math.sin(Math.PI * Math.min(1, t * 1.12))
       const off = Math.sin(t * Math.PI * 2 * waves) * amp * fade
-      pts.push([head.x + dx * t + nx * off, head.y + dy * t + ny * off])
+      pts.push({ x: head.x + dx * t + nx * off, y: head.y + dy * t + ny * off })
     }
-    const d = 'M' + pts.map((p) => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join(' L')
-    const [c1] = SNAKE_COLORS[i % SNAKE_COLORS.length]
-    const ang = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]) * 180 / Math.PI + 180
-    return `<g class="snake">
-      <path d="${d}" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(.5 .7)"/>
-      <path d="${d}" fill="none" stroke="${c1}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${d}" fill="none" stroke="url(#sg${i % SNAKE_COLORS.length})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${d}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".5" stroke-dasharray="1 2.2" stroke-linecap="round"/>
-      <g transform="translate(${head.x} ${head.y}) rotate(${ang})">
-        <ellipse cx="0" cy="0" rx="3" ry="2.3" fill="${c1}" stroke="rgba(0,0,0,.35)" stroke-width=".3"/>
-        <circle cx=".9" cy="-1" r=".65" fill="#fff"/><circle cx="1.05" cy="-1" r=".32" fill="#111"/>
-        <circle cx=".9" cy="1" r=".65" fill="#fff"/><circle cx="1.05" cy="1" r=".32" fill="#111"/>
-        <path d="M2.9 0 L4.4 0 M4.4 0 L5.1 -.5 M4.4 0 L5.1 .5" stroke="#e53935" stroke-width=".35" stroke-linecap="round"/>
+    snakePts.set(sn.from, pts)
+    // tapered body: wide at the neck, thin at the tail
+    const W = Math.min(3.3, 2.2 + len / 60)
+    const left = [], right = [], shine = []
+    for (let k = 0; k <= N; k++) {
+      const p = pts[k], q = pts[Math.min(N, k + 1)], o = pts[Math.max(0, k - 1)]
+      let tx = q.x - o.x, ty = q.y - o.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl
+      const w = W * (1 - 0.88 * Math.pow(k / N, 1.2)) / 2
+      left.push(`${(p.x - ty * w).toFixed(2)} ${(p.y + tx * w).toFixed(2)}`)
+      right.push(`${(p.x + ty * w).toFixed(2)} ${(p.y - tx * w).toFixed(2)}`)
+      shine.push(`${(p.x + ty * w * 0.45).toFixed(2)} ${(p.y - tx * w * 0.45).toFixed(2)}`)
+    }
+    const body = 'M' + left.join(' L') + ' L' + right.reverse().join(' L') + 'Z'
+    const [c1, c2] = SNAKE_SKIN[i % SNAKE_SKIN.length]
+    const ang = Math.atan2(pts[0].y - pts[2].y, pts[0].x - pts[2].x) * 180 / Math.PI
+    return `<g filter="url(#lift)">
+      <path d="${body}" fill="url(#skin${i % SNAKE_SKIN.length})" stroke="${c1}" stroke-width=".25" stroke-linejoin="round"/>
+      <path d="M${shine.slice(4, N - 8).join(' L')}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".35" stroke-linecap="round"/>
+      <g transform="translate(${head.x.toFixed(2)} ${head.y.toFixed(2)}) rotate(${ang.toFixed(1)})">
+        <path d="M-1.6 -1.7 Q1.6 -2.4 3 -0.6 Q3.4 0 3 .6 Q1.6 2.4 -1.6 1.7 Z" fill="${c1}" stroke="rgba(0,0,0,.35)" stroke-width=".2"/>
+        <path d="M-1 -1.1 Q1.4 -1.6 2.5 -.3" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".3"/>
+        <circle cx="1.3" cy="-1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="-1.05" rx=".15" ry=".42" fill="#111"/>
+        <circle cx="1.3" cy="1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="1.05" rx=".15" ry=".42" fill="#111"/>
+        <path d="M3.1 0 L4.6 0 L5.3 -.55 M4.6 0 L5.3 .55" fill="none" stroke="#e0241b" stroke-width=".28" stroke-linecap="round" stroke-linejoin="round"/>
       </g>
     </g>`
   }
 
-  // ---------- tokens & players ----------
-  const tokenEls = []
-  function renderTokens(slideIdx = -1) {
-    const layer = $('tokens')
-    S.players.forEach((p, i) => {
-      let el = tokenEls[i]
-      if (!el) {
-        el = document.createElement('div'); el.className = 'token'; layer.appendChild(el); tokenEls[i] = el
-      }
-      el.style.background = p.color
-      el.textContent = (p.name || '?').slice(0, 1)
-      el.classList.toggle('slide', i === slideIdx)
-      el.classList.toggle('active', i === S.turn && S.winner == null)
-      const same = S.players.map((q, j) => [q, j]).filter(([q]) => q.pos === p.pos)
-      const k = same.findIndex(([, j]) => j === i)
-      let x, y
-      if (p.pos === 0) { x = 8 + i * 9; y = 106 } else {
-        ({ x, y } = cellXY(p.pos))
-        if (same.length > 1) { x += (k % 2 ? 2 : -2); y += (k > 1 ? 2 : -2) }
-      }
-      el.style.left = x + '%'; el.style.top = y + '%'
-    })
-    for (let i = S.players.length; i < tokenEls.length; i++) tokenEls[i].remove()
-    tokenEls.length = S.players.length
+  // ---------- pawns ----------
+  const tkEls = []
+  function pawnSvg(color) {
+    return `<svg viewBox="0 0 40 56" aria-hidden="true">
+      <ellipse cx="20" cy="51" rx="16" ry="5" fill="${color}"/>
+      <path d="M6 51 Q6 45 12 43 L15 28 Q11 26 12 22 L28 22 Q29 26 25 28 L28 43 Q34 45 34 51 Z" fill="${color}"/>
+      <circle cx="20" cy="13" r="10" fill="${color}"/>
+      <path d="M6 51 Q6 45 12 43 L15 28 Q11 26 12 22 L28 22 Q29 26 25 28 L28 43 Q34 45 34 51 Z" fill="url(#pawnShade)"/>
+      <circle cx="20" cy="13" r="10" fill="url(#pawnShade)"/>
+      <circle cx="20" cy="13" r="10" fill="url(#pawnHi)"/>
+      <path d="M6 51 Q6 45 12 43 L15 28 Q11 26 12 22 L28 22 Q29 26 25 28 L28 43 Q34 45 34 51 Z" fill="url(#pawnHi)"/>
+      <ellipse cx="20" cy="51" rx="16" ry="5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1"/>
+    </svg>`
   }
+  function tkEl(i) {
+    let el = tkEls[i]
+    if (!el) {
+      el = document.createElement('div'); el.className = 'tk'
+      el.innerHTML = '<div class="shadow"></div><div class="pawn"><span class="ini"></span></div>'
+      $('tokens').appendChild(el); tkEls[i] = el
+    }
+    return el
+  }
+  function place(i, x, y) { const el = tkEl(i); el.style.left = x + '%'; el.style.top = y + '%'; el.style.zIndex = String(3 + Math.round(y)) }
+  function homeXY(i, pos) {
+    if (pos === 0) return { x: 4 + i * 7, y: 106 }
+    const same = S.players.map((q, j) => [q, j]).filter(([q]) => q.pos === pos)
+    const k = same.findIndex(([, j]) => j === i)
+    let { x, y } = cellXY(pos)
+    if (same.length > 1) { x += (k % 2 ? 2.2 : -2.2); y += (k > 1 ? 2.2 : -1.2) }
+    return { x, y }
+  }
+  function renderTokens() {
+    S.players.forEach((p, i) => {
+      const el = tkEl(i)
+      if (el.dataset.color !== p.color) {
+        el.querySelector('.pawn').innerHTML = pawnSvg(p.color) + '<span class="ini"></span>'
+        el.dataset.color = p.color
+      }
+      el.querySelector('.ini').textContent = (p.cpu ? '🤖' : (p.name || p.title || 'P').replace(/\.$/, '').slice(0, 1).toUpperCase())
+      el.classList.toggle('active', i === S.turn && S.winner == null && !busy)
+      const { x, y } = homeXY(i, p.pos)
+      place(i, x, y)
+    })
+    for (let i = S.players.length; i < tkEls.length; i++) tkEls[i].remove()
+    tkEls.length = S.players.length
+  }
+  function hop(i) { const el = tkEl(i); el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop') }
+
   function renderPlayers() {
     $('players').innerHTML = S.players.map((p, i) =>
-      `<div class="pl ${i === S.turn && S.winner == null ? 'turn' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.cpu ? '🤖 ' : ''}${escapeHtml(p.name)}</span><span class="ps">${p.pos || '–'}</span></div>`).join('')
+      `<div class="pl ${i === S.turn && S.winner == null ? 'turn' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.cpu ? '🤖 ' : ''}${esc(nameOf(p, i))}</span><span class="ps">${p.pos || '–'}</span></div>`).join('')
   }
-  const who = () => escapeHtml(S.players[S.turn].name)
+  const who = () => `<b>${esc(nameOf(S.players[S.turn], S.turn))}</b>`
   function say(html) { $('msg').innerHTML = html }
 
-  // ---------- dice ----------
+  // ---------- rules text (one template, shown in three places) ----------
+  function fillRules() {
+    document.querySelectorAll('.rulesBody').forEach((box) => {
+      box.innerHTML = ''
+      box.appendChild($('rulesTpl').content.cloneNode(true))
+      box.querySelector('.lgGood').textContent = ' ' + LADDERS.map((l) => `${l.en} (${l.from}→${l.to})`).join(', ')
+      box.querySelector('.lgBad').textContent = ' ' + SNAKES.map((s) => `${s.en} (${s.from}→${s.to})`).join(', ')
+      const exact = S ? S.exact : setup.exact
+      box.querySelector('.exactRule').hidden = !exact
+    })
+  }
+
+  // ---------- 3D dice ----------
   const FACES = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }
-  function showDie(n) {
-    const d = $('dice')
-    if (!d.children.length) for (let i = 0; i < 9; i++) { const p = document.createElement('span'); p.className = 'pip'; d.appendChild(p) }
-    ;[...d.children].forEach((p, i) => p.classList.toggle('on', FACES[n].includes(i)))
-    d.classList.toggle('six', n === 6)
+  const ORIENT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] }
+  let spinX = 0, spinY = 0
+  function buildDice() {
+    for (let v = 1; v <= 6; v++) {
+      const f = document.querySelector('.face.f' + v)
+      f.innerHTML = Array.from({ length: 9 }, (_, k) => `<i class="${FACES[v].includes(k) ? 'on' : ''}"></i>`).join('')
+    }
+    showDie(1, false)
+  }
+  function showDie(v, spin = true) {
+    const [x, y] = ORIENT[v]
+    if (spin) { spinX += 720 + 360 * Math.floor(Math.random() * 2); spinY += 720 + 360 * Math.floor(Math.random() * 2) }
+    $('cube').style.transform = `rotateX(-18deg) rotateY(22deg) rotateX(${spinX + x}deg) rotateY(${spinY + y}deg)`
   }
   async function rollDie() {
     const d = $('dice')
-    d.classList.remove('ready'); d.classList.add('rolling')
-    for (let i = 0; i < 9; i++) { showDie(1 + Math.floor(Math.random() * 6)); sfx.dice(); await sleep(55 + i * 8) }
+    d.classList.remove('ready')
     const buf = new Uint32Array(1); crypto.getRandomValues(buf)
     const v = 1 + (buf[0] % 6)
-    showDie(v); d.classList.remove('rolling')
+    sfx.rattle()
+    showDie(v)
+    await sleep(reduced ? 300 : 1000)
+    sfx.land()
     return v
   }
   function nextTurnReady() {
@@ -251,7 +382,61 @@
     const d = $('dice')
     d.disabled = p.cpu
     d.classList.toggle('ready', !p.cpu)
-    if (p.cpu) setTimeout(play, 1400) // humans: no timer, the game waits for their tap
+    if (p.cpu) {
+      say(`🤖 ${who()} is rolling…`)
+      setTimeout(play, 1300)
+    } else {
+      say(S.sixes > 0
+        ? `${who()}, you rolled a 6. The round is still yours!<br><small>Tap the dice to roll again 🎲</small>`
+        : `${who()}, the round is yours!<br><small>Tap the dice to roll 🎲</small>`)
+    }
+  }
+
+  // ---------- movement animations ----------
+  async function walk(i, from, to) {
+    const p = S.players[i]
+    for (let n = from + 1; n <= to; n++) {
+      const { x, y } = cellXY(n)
+      place(i, x, y); hop(i)
+      p.cpu ? sfx.robot() : sfx.step()
+      await sleep(reduced ? 120 : 300)
+    }
+  }
+  async function climb(i, j) {
+    const el = tkEl(i)
+    el.classList.add('rung')
+    const pts = ladderPts.get(j.from)
+    for (let k = 0; k < pts.length; k++) {
+      place(i, pts[k].x, pts[k].y); hop(i); sfx.rung(k)
+      await sleep(reduced ? 80 : 190)
+    }
+    const top = cellXY(j.to)
+    place(i, top.x, top.y); hop(i); sfx.top()
+    await sleep(300)
+    el.classList.remove('rung')
+  }
+  async function slide(i, j) {
+    const el = tkEl(i)
+    const pts = snakePts.get(j.from)
+    const dur = reduced ? 500 : 1500 + pts.length * 6
+    sfx.bite()
+    await sleep(350)
+    sfx.hiss(dur)
+    el.classList.add('instant')
+    const t0 = performance.now()
+    await new Promise((resolve) => {
+      (function frame(now) {
+        const t = Math.min(1, (now - t0) / dur)
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+        const f = e * (pts.length - 1), k = Math.floor(f), r = f - k
+        const a = pts[k], b = pts[Math.min(pts.length - 1, k + 1)]
+        place(i, a.x + (b.x - a.x) * r, a.y + (b.y - a.y) * r)
+        if (t < 1) requestAnimationFrame(frame); else resolve()
+      })(t0)
+    })
+    el.classList.remove('instant')
+    sfx.land()
+    await sleep(250)
   }
 
   // ---------- one turn ----------
@@ -259,51 +444,53 @@
     if (busy || !S || S.winner != null) return
     busy = true
     $('dice').disabled = true
-    const p = S.players[S.turn]
+    renderTokens()
+    const i = S.turn, p = S.players[i]
+    say(`${who()} is rolling…`)
     const v = await rollDie()
     let extra = v === 6
     if (v === 6) S.sixes++; else S.sixes = 0
 
     if (S.sixes === 3) {
-      sfx.no(); say(`${who()}: మూడు సార్లు 6! ఈ వంతు పోయింది 😅`)
+      sfx.no(); say(`${who()} rolled a <b>6</b> three times in a row. Turn lost! 😅`)
       S.sixes = 0; extra = false
+      await sleep(1300)
     } else if (p.pos === 0 && S.needOne && v !== 1) {
-      say(`${who()}: ${v} పడింది. మొదలుపెట్టడానికి <b>1</b> పడాలి.`)
+      sfx.no(); say(`${who()} rolled a <b>${v}</b>. You need a <b>1</b> to start.`)
       extra = false
+      await sleep(1300)
     } else if (p.pos + v > 100 && S.exact) {
-      sfx.no(); say(`${who()}: ${v} పడింది. వైకుంఠం చేరడానికి సరిగ్గా <b>${100 - p.pos}</b> పడాలి.`)
+      sfx.no(); say(`${who()} rolled a <b>${v}</b>. You need exactly <b>${100 - p.pos}</b> to reach Vaikuntha.`)
+      await sleep(1300)
     } else {
-      const target = Math.min(100, p.pos + v)
-      say(`${who()}: <b>${v}</b> పడింది!`)
-      for (let n = p.pos + 1; n <= target; n++) { p.pos = n; renderTokens(); sfx.step(); await sleep(190) }
+      const from = p.pos, target = Math.min(100, p.pos + v)
+      say(`${who()} rolled a <b>${v}</b>!`)
+      await walk(i, from, target)
+      p.pos = target
       const j = JUMP.get(p.pos)
       if (j) {
-        await sleep(250)
+        await sleep(200)
         if (j.kind === 'ladder') {
-          sfx.ladder(); say(`🪜 <span class="good">${j.te}</span> (${j.en}) – ${who()} ${j.from} నుంచి ${j.to} కి ఎక్కారు!`)
+          say(`🪜 <span class="good">${j.en}!</span> ${who()} climbs from ${j.from} to ${j.to}.`)
+          await climb(i, j)
         } else {
-          sfx.snake(); say(`🐍 <span class="bad">${j.te}</span> (${j.en}) – అయ్యో! ${who()} ${j.from} నుంచి ${j.to} కి జారారు.`)
+          say(`🐍 <span class="bad">${j.en}!</span> Bitten! ${who()} slides from ${j.from} down to ${j.to}.`)
+          await slide(i, j)
         }
         p.pos = j.to
-        renderTokens(S.turn)
-        await sleep(950)
-        renderTokens()
       }
+      renderPlayers()
       if (p.pos === 100) {
-        S.winner = S.turn
-        save(); renderPlayers(); renderTokens()
+        S.winner = i
         busy = false
-        return win(p)
+        save(); renderPlayers(); renderTokens()
+        return win(p, i)
       }
+      await sleep(j ? 900 : 500)
     }
-    if (extra && S.sixes > 0) {
-      await sleep(350)
-      say($('msg').innerHTML + ' <b>6 పడింది – మళ్ళీ వేయండి!</b>')
-    } else {
+    if (!(extra && S.sixes > 0)) {
       S.turn = (S.turn + 1) % S.players.length
       S.sixes = 0
-      await sleep(500)
-      if (!S.players[S.turn].cpu) say($('msg').innerHTML + `<br>ఇప్పుడు ${who()} వంతు.`)
     }
     save()
     busy = false
@@ -311,9 +498,9 @@
   }
 
   // ---------- win ----------
-  function win(p) {
+  function win(p, i) {
     sfx.win()
-    $('winText').innerHTML = `${escapeHtml(p.name)} గెలిచారు! 🎉`
+    $('winText').textContent = `${nameOf(p, i)} wins! 🎉`
     $('win').hidden = false
     confetti()
     try { localStorage.removeItem(SAVE) } catch { /* ignore */ }
@@ -321,11 +508,11 @@
   function confetti() {
     const c = $('confetti'), ctx = c.getContext('2d')
     c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio
-    const bits = Array.from({ length: 160 }, () => ({
+    const bits = Array.from({ length: 180 }, () => ({
       x: Math.random() * c.width, y: -Math.random() * c.height * 0.5, r: (4 + Math.random() * 6) * devicePixelRatio,
-      vx: (Math.random() - 0.5) * 3, vy: (2 + Math.random() * 4) * devicePixelRatio, a: Math.random() * 6, color: ['#f6b800', '#e53935', '#43a047', '#1e88e5', '#ab47bc', '#fff'][Math.floor(Math.random() * 6)],
+      vx: (Math.random() - 0.5) * 3, vy: (2 + Math.random() * 4) * devicePixelRatio, a: Math.random() * 6, color: ['#f5c542', '#e53935', '#2e9d4f', '#1e88e5', '#ab47bc', '#fff'][Math.floor(Math.random() * 6)],
     }))
-    const end = Date.now() + 3500
+    const end = Date.now() + 3800
     ;(function frame() {
       ctx.clearRect(0, 0, c.width, c.height)
       for (const b of bits) { b.x += b.vx; b.y += b.vy; b.a += 0.1; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = b.color; ctx.fillRect(-b.r / 2, -b.r / 4, b.r, b.r / 2); ctx.restore() }
@@ -334,34 +521,50 @@
   }
 
   // ---------- wiring ----------
+  function setView(flat) {
+    document.body.classList.toggle('flat', flat)
+    $('view').textContent = flat ? '2D' : '3D'
+    localStorage.setItem('vp_view', flat ? 'flat' : '3d')
+  }
+  function resetGame() { S.players.forEach((p) => { p.pos = 0 }); S.turn = 0; S.sixes = 0; S.winner = null; startGame() }
   function init() {
-    try { const s = JSON.parse(localStorage.getItem('vp_setup')); if (s?.players) setup = { ...setup, ...s } } catch { /* ignore */ }
+    try {
+      const s = JSON.parse(localStorage.getItem(SETUP))
+      if (s?.players?.length === 4) setup = { ...defaultSetup(), ...s }
+    } catch { /* ignore */ }
     buildBoard()
-    showDie(1)
+    buildDice()
     renderSetup()
+    fillRules()
+    setView(localStorage.getItem('vp_view') === 'flat')
     $('sound').textContent = soundOn ? '🔊' : '🔇'
     $('count').onclick = (e) => { const n = Number(e.target.dataset?.n); if (n) { setup.n = n; renderSetup() } }
     $('needOne').onchange = (e) => { setup.needOne = e.target.checked }
-    $('exact').onchange = (e) => { setup.exact = e.target.checked }
+    $('exact').onchange = (e) => { setup.exact = e.target.checked; fillRules() }
     $('start').onclick = newGame
-    $('resume').onclick = () => { const s = loadSaved(); if (s) { S = s; startGame() } }
-    $('dice').onclick = () => { if (!S.players[S.turn].cpu) play() }
+    $('resume').onclick = () => { const s = loadSaved(); if (s) { audio(); S = s; startGame() } }
+    $('dice').onclick = () => { if (S && !S.players[S.turn].cpu) play() }
     $('sound').onclick = () => { soundOn = !soundOn; localStorage.setItem('vp_sound', soundOn ? 'on' : 'off'); $('sound').textContent = soundOn ? '🔊' : '🔇'; if (soundOn) sfx.step() }
+    $('view').onclick = () => setView(!document.body.classList.contains('flat'))
     $('menu').onclick = () => { $('menuBox').hidden = false }
     $('help').onclick = () => { $('helpBox').hidden = false }
     $('closeHelp').onclick = () => { $('helpBox').hidden = true }
-    // First visit: show the rules open on the setup screen.
-    if (!localStorage.getItem('vp_seen_rules')) { $('rulesBox').open = true; localStorage.setItem('vp_seen_rules', '1') }
     $('closeMenu').onclick = () => { $('menuBox').hidden = true }
-    $('restart').onclick = () => { $('menuBox').hidden = true; if (confirm('ఆట మళ్ళీ మొదలుపెట్టాలా? · Restart the game?')) { S.players.forEach((p) => { p.pos = 0 }); S.turn = 0; S.sixes = 0; S.winner = null; startGame() } }
+    $('restart').onclick = () => { $('menuBox').hidden = true; if (!busy && confirm('Restart this game from the start?')) resetGame() }
     $('toSetup').onclick = () => { $('menuBox').hidden = true; toSetup() }
-    $('again').onclick = () => { S.players.forEach((p) => { p.pos = 0 }); S.turn = 0; S.sixes = 0; S.winner = null; startGame() }
+    $('again').onclick = resetGame
     $('newGame').onclick = toSetup
-    document.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !$('game').hidden && $('win').hidden && $('menuBox').hidden && $('helpBox').hidden) { e.preventDefault(); if (!S.players[S.turn].cpu) play() } })
+    // First visit: the rules are open so new players can read them.
+    if (!localStorage.getItem('vp_seen_rules')) { $('rulesBox').open = true; localStorage.setItem('vp_seen_rules', '1') }
+    document.addEventListener('keydown', (e) => {
+      if ((e.key === ' ' || e.key === 'Enter') && !$('game').hidden && $('win').hidden && $('menuBox').hidden && $('helpBox').hidden && e.target.tagName !== 'BUTTON') {
+        e.preventDefault(); if (!S.players[S.turn].cpu) play()
+      }
+    })
   }
-  function toSetup() { $('win').hidden = true; $('game').hidden = true; $('setup').hidden = false; renderSetup() }
+  function toSetup() { if (busy) return; $('win').hidden = true; $('game').hidden = true; $('setup').hidden = false; renderSetup() }
 
   // test hook (used only for automated play-testing)
-  window.__vp = { get state() { return S }, cellXY, LADDERS, SNAKES }
+  window.__vp = { get state() { return S }, get busy() { return busy }, cellXY, LADDERS, SNAKES, play }
   init()
 })()

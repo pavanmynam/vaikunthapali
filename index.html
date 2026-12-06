@@ -1,110 +1,150 @@
 <!doctype html>
-<html lang="te">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>వైకుంఠపాళి – Vaikunthapali | Paramapadam Snakes & Ladders</title>
-  <meta name="description" content="వైకుంఠపాళి (Paramapadam) – the traditional Telugu snakes and ladders game. Play free online with family on one phone, or against the computer." />
-  <meta name="theme-color" content="#5b1a8b" />
+  <title>Vaikunthapali – Snakes &amp; Ladders | Play free online</title>
+  <meta name="description" content="Vaikunthapali (Paramapadam) – the ancient Indian game of snakes and ladders, virtues and vices. Play free in your browser with family on one device, or against the computer." />
+  <meta name="theme-color" content="#120a2a" />
+  <meta property="og:title" content="Vaikunthapali – Snakes & Ladders" />
+  <meta property="og:description" content="The ancient Indian game of virtues and vices. Play free with family on one phone." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tammudu+2:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Poppins:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="sky" aria-hidden="true"></div>
+
+  <!-- Shared pawn shading (used by every pawn) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <radialGradient id="pawnHi" cx="35%" cy="30%" r="70%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".85" />
+        <stop offset=".35" stop-color="#fff" stop-opacity=".18" />
+        <stop offset="1" stop-color="#fff" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="pawnShade" x1="0" x2="1">
+        <stop offset="0" stop-color="#000" stop-opacity="0" />
+        <stop offset=".55" stop-color="#000" stop-opacity="0" />
+        <stop offset="1" stop-color="#000" stop-opacity=".45" />
+      </linearGradient>
+    </defs>
+  </svg>
+
   <!-- Setup -->
   <section id="setup" class="screen">
-    <div class="title">
-      <div class="logo">🪜🐍</div>
-      <h1>వైకుంఠపాళి</h1>
-      <p class="sub">Vaikunthapali · Paramapadam</p>
-      <p class="tag">మంచి పనులు నిచ్చెన ఎక్కిస్తాయి, చెడ్డ పనులు పాము మింగుతుంది!</p>
-    </div>
-    <div class="card">
-      <h2>ఆటగాళ్ళు · Players</h2>
-      <p class="hint">✏️ పేరు మీద నొక్కి మీ పేర్లు పెట్టుకోండి · Tap a name to change it</p>
-      <div class="count" id="count">
+    <header class="hero">
+      <p class="welcome">Welcome to</p>
+      <h1>Vaikunthapali</h1>
+      <p class="sub">Snakes &amp; Ladders · the ancient game of virtues and vices</p>
+    </header>
+
+    <div class="glass">
+      <h2>Players</h2>
+      <p class="hint">Pick Mr. / Mrs. and type your names.</p>
+      <div class="count" id="count" role="group" aria-label="Number of players">
         <button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button>
       </div>
       <div id="playerRows"></div>
-      <label class="opt"><input type="checkbox" id="needOne" /> మొదలుపెట్టడానికి 1 పడాలి (traditional start)</label>
-      <label class="opt"><input type="checkbox" id="exact" checked /> వైకుంఠం చేరడానికి సరైన సంఖ్య పడాలి (exact roll to 100)</label>
-      <button class="big" id="start">ఆట మొదలుపెట్టు ▶</button>
-      <button class="link" id="resume" hidden>పాత ఆట కొనసాగించు · Resume last game</button>
+      <label class="opt"><input type="checkbox" id="exact" checked /> <span>Need the exact number to reach 100</span></label>
+      <label class="opt"><input type="checkbox" id="needOne" /> <span>Roll a 1 to start (traditional rule)</span></label>
+      <button class="btn gold" id="start">Start game ▶</button>
+      <button class="btn link" id="resume" hidden>Resume last game</button>
     </div>
-    <details class="card rules" id="rulesBox">
-      <summary>📜 ఆట నియమాలు · How to play</summary>
-      <ul>
-        <li>🎲 మీ వంతు వచ్చినప్పుడు పాచిక (dice) మీద నొక్కండి. తొందర లేదు – మీరు నొక్కే వరకు ఆట ఆగుతుంది.</li>
-        <li>పడిన సంఖ్య అన్ని గడులు మీ బొమ్మ ముందుకు వెళ్తుంది.</li>
-        <li>🪜 నిచ్చెన కింద ఆగితే పైకి ఎక్కుతారు – అది ఒక మంచి గుణం (దయ, సత్యం, ఓర్పు…).</li>
-        <li>🐍 పాము తల మీద ఆగితే తోక దాకా జారుతారు – అది ఒక చెడ్డ గుణం (కోపం, అసూయ, అబద్ధం…).</li>
-        <li>6 పడితే మళ్ళీ వేయొచ్చు. వరుసగా మూడు సార్లు 6 పడితే ఆ వంతు పోతుంది.</li>
-        <li>వైకుంఠం (100) చేరడానికి సరిగ్గా కావాల్సిన సంఖ్య పడాలి (ఉదా: 97 మీద ఉంటే 3).</li>
-        <li>మొదట వైకుంఠం చేరినవారు గెలుస్తారు! 🏆</li>
-        <li>ఒకే ఫోన్‌లో అందరూ వంతుల వారీగా ఆడొచ్చు. 🤖 కంప్యూటర్‌తో కూడా ఆడొచ్చు.</li>
-      </ul>
+
+    <details class="glass rules" id="rulesBox">
+      <summary>📜 How to play</summary>
+      <div class="rulesBody"></div>
     </details>
   </section>
 
   <!-- Game -->
-  <section id="game" class="screen" hidden>
+  <section id="game" class="screen wide" hidden>
     <header class="bar">
-      <button class="icon" id="menu" title="Menu">☰</button>
-      <b>వైకుంఠపాళి</b>
-      <span><button class="icon" id="help" title="Rules">❓</button> <button class="icon" id="sound" title="Sound">🔊</button></span>
+      <button class="icon" id="menu" title="Menu" aria-label="Menu">☰</button>
+      <b class="brand">Vaikunthapali</b>
+      <span class="tools">
+        <button class="icon" id="view" title="Switch 3D / flat view" aria-label="Switch 3D or flat view">3D</button>
+        <button class="icon" id="help" title="How to play" aria-label="How to play">?</button>
+        <button class="icon" id="sound" title="Sound" aria-label="Sound">🔊</button>
+      </span>
     </header>
-    <div id="players" class="players"></div>
-    <div class="boardWrap">
-      <div id="board" class="board">
-        <div id="cells" class="cells"></div>
-        <svg id="art" class="art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div id="tokens" class="tokens"></div>
+
+    <div class="layout">
+      <div class="stage">
+        <div class="scene" id="scene">
+          <div id="board" class="board">
+            <div id="cells" class="cells"></div>
+            <svg id="art" class="art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="tokens" class="tokens"></div>
+          </div>
+        </div>
       </div>
-      <div class="startTray">ప్రారంభం · Start</div>
-    </div>
-    <div class="controls">
-      <div id="msg" class="msg">పాచిక వేయండి!</div>
-      <button id="dice" class="dice" aria-label="Roll dice"></button>
+
+      <aside class="side">
+        <div id="players" class="players"></div>
+        <div class="turnBox glass">
+          <div id="msg" class="msg"></div>
+          <button id="dice" class="dice" aria-label="Roll the dice">
+            <span class="cube" id="cube">
+              <span class="face f1"></span><span class="face f2"></span><span class="face f3"></span>
+              <span class="face f4"></span><span class="face f5"></span><span class="face f6"></span>
+            </span>
+          </button>
+        </div>
+        <details class="glass rules" id="sideRules">
+          <summary>📜 How to play</summary>
+          <div class="rulesBody"></div>
+        </details>
+      </aside>
     </div>
   </section>
 
   <!-- Win -->
   <div id="win" class="overlay" hidden>
-    <div class="card winCard">
+    <div class="glass card winCard">
       <div class="trophy">🏆</div>
       <h2 id="winText"></h2>
-      <p>వైకుంఠం చేరారు! · Reached Vaikuntham!</p>
-      <button class="big" id="again">మళ్ళీ ఆడదాం 🔁</button>
-      <button class="link" id="newGame">కొత్త ఆటగాళ్ళు · New players</button>
+      <p>reached Vaikuntha, square 100!</p>
+      <button class="btn gold" id="again">Play again 🔁</button>
+      <button class="btn link" id="newGame">New players</button>
     </div>
   </div>
   <div id="menuBox" class="overlay" hidden>
-    <div class="card">
+    <div class="glass card">
       <h2>Menu</h2>
-      <button class="big" id="restart">ఆట మళ్ళీ మొదలు · Restart</button>
-      <button class="big ghost" id="toSetup">ఆటగాళ్ళను మార్చు · Change players</button>
-      <button class="link" id="closeMenu">✕ Close</button>
+      <button class="btn gold" id="restart">Restart this game</button>
+      <button class="btn ghost" id="toSetup">Change players</button>
+      <button class="btn link" id="closeMenu">✕ Close</button>
     </div>
   </div>
   <div id="helpBox" class="overlay" hidden>
-    <div class="card rules">
-      <h2>📜 ఆట నియమాలు</h2>
-      <ul>
-        <li>🎲 మీ వంతు వచ్చినప్పుడు పాచిక (dice) మీద నొక్కండి. తొందర లేదు – మీరు నొక్కే వరకు ఆట ఆగుతుంది.</li>
-        <li>పడిన సంఖ్య అన్ని గడులు మీ బొమ్మ ముందుకు వెళ్తుంది.</li>
-        <li>🪜 నిచ్చెన కింద ఆగితే పైకి ఎక్కుతారు – అది ఒక మంచి గుణం (దయ, సత్యం, ఓర్పు…).</li>
-        <li>🐍 పాము తల మీద ఆగితే తోక దాకా జారుతారు – అది ఒక చెడ్డ గుణం (కోపం, అసూయ, అబద్ధం…).</li>
-        <li>6 పడితే మళ్ళీ వేయొచ్చు. వరుసగా మూడు సార్లు 6 పడితే ఆ వంతు పోతుంది.</li>
-        <li>వైకుంఠం (100) చేరడానికి సరిగ్గా కావాల్సిన సంఖ్య పడాలి (ఉదా: 97 మీద ఉంటే 3).</li>
-        <li>మొదట వైకుంఠం చేరినవారు గెలుస్తారు! 🏆</li>
-        <li>ఒకే ఫోన్‌లో అందరూ వంతుల వారీగా ఆడొచ్చు. 🤖 కంప్యూటర్‌తో కూడా ఆడొచ్చు.</li>
-      </ul>
-      <button class="big" id="closeHelp">సరే, ఆడదాం!</button>
+    <div class="glass card rules">
+      <h2>📜 How to play</h2>
+      <div class="rulesBody"></div>
+      <button class="btn gold" id="closeHelp">Got it, let's play!</button>
     </div>
   </div>
   <canvas id="confetti"></canvas>
+
+  <template id="rulesTpl">
+    <ol>
+      <li>Take turns. When it's <b>your round</b>, tap the dice. No hurry: the game waits for you.</li>
+      <li>Your pawn walks forward one square at a time, as many squares as you rolled.</li>
+      <li>🪜 Stop at the foot of a <b class="good">ladder</b> and climb up. Ladders are virtues.</li>
+      <li>🐍 Stop on a <b class="bad">snake's head</b> and slide down to its tail. Snakes are vices.</li>
+      <li>Roll a <b>6</b> and you roll again. Three 6s in a row and you lose the turn.</li>
+      <li>The first to reach <b>square 100, Vaikuntha</b>, wins. <span class="exactRule">You need the exact number (on 97, you need a 3).</span></li>
+      <li>Play together on one device, or set any player to 🤖 Computer.</li>
+    </ol>
+    <div class="legend">
+      <div><b class="good">Virtues 🪜</b><span class="lgGood"></span></div>
+      <div><b class="bad">Vices 🐍</b><span class="lgBad"></span></div>
+    </div>
+  </template>
+
   <script src="game.js"></script>
 </body>
 </html>
