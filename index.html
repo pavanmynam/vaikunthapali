@@ -44,9 +44,15 @@
     <div class="glass">
       <div id="joinBanner" class="joinBanner" hidden>🎉 You're invited to play in room <b id="joinCode"></b>.<br>Pick Mr. / Mrs., type your name and tap <b>Join</b>.</div>
       <h2>Players</h2>
-      <p class="hint">Pick Mr. / Mrs. and type your name. Tap the picture to change it.</p>
+      <p class="hint">Pick Mr. / Mrs. and type your name. Tap the picture to change it. Alone? Tap <b>1 🤖</b> to play with the computer.</p>
       <div class="count" id="count" role="group" aria-label="Number of players">
-        <button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button>
+        <button data-n="1" class="solo">1 🤖</button><button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button>
+      </div>
+      <div id="botPick" class="botPick" hidden>
+        <p class="hint">🤖 <b>Single player</b> – play against the computer. How many computer players?</p>
+        <div class="count" id="bots" role="group" aria-label="Number of computer players">
+          <button data-b="1" class="on">1</button><button data-b="2">2</button><button data-b="3">3</button>
+        </div>
       </div>
       <div id="playerRows"></div>
       <label class="opt"><input type="checkbox" id="exact" checked /> <span>Need the exact number to reach 100</span></label>

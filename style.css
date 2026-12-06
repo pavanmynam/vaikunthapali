@@ -264,3 +264,10 @@ body.flat { --tilt: 0deg; }
 .payIcon { font-size: 44px; line-height: 1; margin-bottom: 6px; }
 .payPrice { font-size: 18px; margin: 4px 0 10px; }
 .payPrice b { color: var(--gold); font-size: 22px; }
+
+/* ---------- single player vs computer ---------- */
+.count button.solo { font-size: 17px; }
+.botPick { margin: -4px 0 6px; padding: 8px 10px 2px; border-radius: 14px; background: rgba(140, 90, 255, .14); border: 1px solid rgba(190, 160, 255, .4); }
+.botPick .hint { margin: 0 0 8px; }
+.botPick .count { margin-bottom: 8px; }
+.botPick .count button { font-size: 17px; padding: 6px; }

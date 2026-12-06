@@ -191,7 +191,7 @@
   const avatar = (p, cls = '') => `<span class="av ${cls}" style="--ring:${p.color}">${avatarSvg(kindOf(p), p.color)}</span>`
 
   // ---------- state ----------
-  const defaultSetup = () => ({ n: 2, players: DEFAULT_TITLES.map((title) => ({ title, kind: KIND_FOR_TITLE[title], name: '', cpu: false })), needOne: false, exact: true })
+  const defaultSetup = () => ({ n: 2, bots: 1, players: DEFAULT_TITLES.map((title) => ({ title, kind: KIND_FOR_TITLE[title], name: '', cpu: false })), needOne: false, exact: true })
   let setup = defaultSetup()
   let S = null // { players:[{title,name,color,cpu,pos}], turn, sixes, needOne, exact, winner }
   let busy = false
@@ -218,9 +218,13 @@
     if (joining) $('joinCode').textContent = JOIN
     $('online').textContent = joining ? `Join ${JOIN} ▶` : '🌐 Play online with family & friends'
     $('online').className = joining ? 'btn gold' : 'btn ghost'
-    for (let i = 0; i < (joining ? 1 : setup.n); i++) {
+    const solo = !joining && setup.n === 1 // single player: you vs computer(s)
+    $('botPick').hidden = !solo
+    document.querySelectorAll('#bots button').forEach((b) => b.classList.toggle('on', Number(b.dataset.b) === setup.bots))
+    $('start').textContent = solo ? '🤖 Play vs Computer ▶' : 'Start game ▶'
+    for (let i = 0; i < (joining || solo ? 1 : setup.n); i++) {
       const p = setup.players[i]
-      if (joining) p.cpu = false
+      if (joining || solo) p.cpu = false
       const row = document.createElement('div')
       row.className = 'prow'
       row.innerHTML = `<button class="av pick" style="--ring:${COLORS[i]}" aria-label="Player ${i + 1} picture, tap to change" ${p.cpu ? 'disabled' : ''}>${avatarSvg(kindOf(p), COLORS[i])}</button>
@@ -231,7 +235,7 @@
       row.querySelector('.pick').onclick = () => { p.kind = KINDS[(KINDS.indexOf(kindOf(p)) + 1) % KINDS.length]; renderSetup() }
       row.querySelector('input').oninput = (e) => { p.name = e.target.value }
       row.querySelector('.who').onclick = () => { p.cpu = !p.cpu; renderSetup() }
-      if (joining || i === 0) row.querySelector('.who').hidden = joining
+      if (joining || i === 0) row.querySelector('.who').hidden = joining || solo
       rows.appendChild(row)
     }
     $('needOne').checked = setup.needOne
@@ -241,7 +245,13 @@
 
   function newGame() {
     audio() // unlock sound on this tap (mobile browsers need a gesture)
-    const players = setup.players.slice(0, setup.n).map((p, i) => ({ title: p.title, kind: p.kind || KIND_FOR_TITLE[p.title] || 'man', name: p.name.trim(), color: COLORS[i], cpu: p.cpu, pos: 0 }))
+    let players = setup.players.slice(0, setup.n).map((p, i) => ({ title: p.title, kind: p.kind || KIND_FOR_TITLE[p.title] || 'man', name: p.name.trim(), color: COLORS[i], cpu: p.cpu, pos: 0 }))
+    if (setup.n === 1) {
+      // single player: you + 1 to 3 computer players
+      const k = Math.min(3, Math.max(1, setup.bots || 1))
+      players[0].cpu = false
+      for (let i = 1; i <= k; i++) players.push({ title: '', kind: 'robot', name: k === 1 ? 'Computer' : `Computer ${i}`, color: COLORS[i], cpu: true, pos: 0 })
+    }
     if (players.every((p) => p.cpu)) players[0].cpu = false
     S = { players, turn: 0, sixes: 0, needOne: setup.needOne, exact: setup.exact, winner: null }
     try { localStorage.setItem(SETUP, JSON.stringify(setup)) } catch { /* ignore */ }
@@ -757,6 +767,8 @@
     try {
       const s = JSON.parse(localStorage.getItem(SETUP))
       if (s?.players?.length === 4) setup = { ...defaultSetup(), ...s }
+      if (![1, 2, 3, 4].includes(setup.n)) setup.n = 2
+      if (![1, 2, 3].includes(setup.bots)) setup.bots = 1
     } catch { /* ignore */ }
     buildBoard()
     buildDice()
@@ -769,7 +781,8 @@
     fillRules()
     setView(localStorage.getItem('vp_view') === 'flat')
     $('sound').textContent = soundOn ? '🔊' : '🔇'
-    $('count').onclick = (e) => { const n = Number(e.target.dataset?.n); if (n) { setup.n = n; renderSetup() } }
+    $('count').onclick = (e) => { const n = Number(e.target.closest('button')?.dataset?.n); if (n) { setup.n = n; renderSetup() } }
+    $('bots').onclick = (e) => { const b = Number(e.target.closest('button')?.dataset?.b); if (b) { setup.bots = b; renderSetup() } }
     $('needOne').onchange = (e) => { setup.needOne = e.target.checked }
     $('exact').onchange = (e) => { setup.exact = e.target.checked; fillRules() }
     $('start').onclick = () => gate(newGame)
