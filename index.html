@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>వైకుంఠపాళి – Vaikunthapali | Paramapadam Snakes & Ladders</title>
+  <meta name="description" content="వైకుంఠపాళి (Paramapadam) – the traditional Telugu snakes and ladders game. Play free online with family on one phone, or against the computer." />
+  <meta name="theme-color" content="#5b1a8b" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tammudu+2:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Setup -->
+  <section id="setup" class="screen">
+    <div class="title">
+      <div class="logo">🪜🐍</div>
+      <h1>వైకుంఠపాళి</h1>
+      <p class="sub">Vaikunthapali · Paramapadam</p>
+      <p class="tag">మంచి పనులు నిచ్చెన ఎక్కిస్తాయి, చెడ్డ పనులు పాము మింగుతుంది!</p>
+    </div>
+    <div class="card">
+      <h2>ఆటగాళ్ళు · Players</h2>
+      <p class="hint">✏️ పేరు మీద నొక్కి మీ పేర్లు పెట్టుకోండి · Tap a name to change it</p>
+      <div class="count" id="count">
+        <button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button>
+      </div>
+      <div id="playerRows"></div>
+      <label class="opt"><input type="checkbox" id="needOne" /> మొదలుపెట్టడానికి 1 పడాలి (traditional start)</label>
+      <label class="opt"><input type="checkbox" id="exact" checked /> వైకుంఠం చేరడానికి సరైన సంఖ్య పడాలి (exact roll to 100)</label>
+      <button class="big" id="start">ఆట మొదలుపెట్టు ▶</button>
+      <button class="link" id="resume" hidden>పాత ఆట కొనసాగించు · Resume last game</button>
+    </div>
+    <details class="card rules" id="rulesBox">
+      <summary>📜 ఆట నియమాలు · How to play</summary>
+      <ul>
+        <li>🎲 మీ వంతు వచ్చినప్పుడు పాచిక (dice) మీద నొక్కండి. తొందర లేదు – మీరు నొక్కే వరకు ఆట ఆగుతుంది.</li>
+        <li>పడిన సంఖ్య అన్ని గడులు మీ బొమ్మ ముందుకు వెళ్తుంది.</li>
+        <li>🪜 నిచ్చెన కింద ఆగితే పైకి ఎక్కుతారు – అది ఒక మంచి గుణం (దయ, సత్యం, ఓర్పు…).</li>
+        <li>🐍 పాము తల మీద ఆగితే తోక దాకా జారుతారు – అది ఒక చెడ్డ గుణం (కోపం, అసూయ, అబద్ధం…).</li>
+        <li>6 పడితే మళ్ళీ వేయొచ్చు. వరుసగా మూడు సార్లు 6 పడితే ఆ వంతు పోతుంది.</li>
+        <li>వైకుంఠం (100) చేరడానికి సరిగ్గా కావాల్సిన సంఖ్య పడాలి (ఉదా: 97 మీద ఉంటే 3).</li>
+        <li>మొదట వైకుంఠం చేరినవారు గెలుస్తారు! 🏆</li>
+        <li>ఒకే ఫోన్‌లో అందరూ వంతుల వారీగా ఆడొచ్చు. 🤖 కంప్యూటర్‌తో కూడా ఆడొచ్చు.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- Game -->
+  <section id="game" class="screen" hidden>
+    <header class="bar">
+      <button class="icon" id="menu" title="Menu">☰</button>
+      <b>వైకుంఠపాళి</b>
+      <span><button class="icon" id="help" title="Rules">❓</button> <button class="icon" id="sound" title="Sound">🔊</button></span>
+    </header>
+    <div id="players" class="players"></div>
+    <div class="boardWrap">
+      <div id="board" class="board">
+        <div id="cells" class="cells"></div>
+        <svg id="art" class="art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="tokens" class="tokens"></div>
+      </div>
+      <div class="startTray">ప్రారంభం · Start</div>
+    </div>
+    <div class="controls">
+      <div id="msg" class="msg">పాచిక వేయండి!</div>
+      <button id="dice" class="dice" aria-label="Roll dice"></button>
+    </div>
+  </section>
+
+  <!-- Win -->
+  <div id="win" class="overlay" hidden>
+    <div class="card winCard">
+      <div class="trophy">🏆</div>
+      <h2 id="winText"></h2>
+      <p>వైకుంఠం చేరారు! · Reached Vaikuntham!</p>
+      <button class="big" id="again">మళ్ళీ ఆడదాం 🔁</button>
+      <button class="link" id="newGame">కొత్త ఆటగాళ్ళు · New players</button>
+    </div>
+  </div>
+  <div id="menuBox" class="overlay" hidden>
+    <div class="card">
+      <h2>Menu</h2>
+      <button class="big" id="restart">ఆట మళ్ళీ మొదలు · Restart</button>
+      <button class="big ghost" id="toSetup">ఆటగాళ్ళను మార్చు · Change players</button>
+      <button class="link" id="closeMenu">✕ Close</button>
+    </div>
+  </div>
+  <div id="helpBox" class="overlay" hidden>
+    <div class="card rules">
+      <h2>📜 ఆట నియమాలు</h2>
+      <ul>
+        <li>🎲 మీ వంతు వచ్చినప్పుడు పాచిక (dice) మీద నొక్కండి. తొందర లేదు – మీరు నొక్కే వరకు ఆట ఆగుతుంది.</li>
+        <li>పడిన సంఖ్య అన్ని గడులు మీ బొమ్మ ముందుకు వెళ్తుంది.</li>
+        <li>🪜 నిచ్చెన కింద ఆగితే పైకి ఎక్కుతారు – అది ఒక మంచి గుణం (దయ, సత్యం, ఓర్పు…).</li>
+        <li>🐍 పాము తల మీద ఆగితే తోక దాకా జారుతారు – అది ఒక చెడ్డ గుణం (కోపం, అసూయ, అబద్ధం…).</li>
+        <li>6 పడితే మళ్ళీ వేయొచ్చు. వరుసగా మూడు సార్లు 6 పడితే ఆ వంతు పోతుంది.</li>
+        <li>వైకుంఠం (100) చేరడానికి సరిగ్గా కావాల్సిన సంఖ్య పడాలి (ఉదా: 97 మీద ఉంటే 3).</li>
+        <li>మొదట వైకుంఠం చేరినవారు గెలుస్తారు! 🏆</li>
+        <li>ఒకే ఫోన్‌లో అందరూ వంతుల వారీగా ఆడొచ్చు. 🤖 కంప్యూటర్‌తో కూడా ఆడొచ్చు.</li>
+      </ul>
+      <button class="big" id="closeHelp">సరే, ఆడదాం!</button>
+    </div>
+  </div>
+  <canvas id="confetti"></canvas>
+  <script src="game.js"></script>
+</body>
+</html>
