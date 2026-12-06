@@ -83,7 +83,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 }
 
 /* ---------- board in 3D ---------- */
-.stage { padding: 4px 6px 40px; }
+.stage { padding: 4px 6px 58px; }
 .scene { perspective: 1300px; perspective-origin: 50% 0%; }
 .board { position: relative; width: 100%; max-width: 640px; margin: 0 auto; aspect-ratio: 1; border-radius: 14px;
   transform: rotateX(var(--tilt)); transform-origin: 50% 60%; transform-style: preserve-3d; transition: transform .6s ease;

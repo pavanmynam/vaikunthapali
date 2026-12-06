@@ -102,6 +102,12 @@
       noise({ dur: 0.05, type: 'bandpass', freq: 1700 + k * 60, q: 4, vol: 0.18 })
       noise({ dur: 0.09, type: 'lowpass', freq: 420, vol: 0.3, when: 0.02 })
     },
+    // a wooden ladder being lifted and swung into place
+    creak() {
+      noise({ dur: 0.9, type: 'bandpass', freq: 500, q: 6, vol: 0.12, attack: 0.1, sweepTo: 1400 })
+      tone(180, 0.9, 'sawtooth', 0.02, 0, 260)
+    },
+    thud() { tone(95, 0.18, 'sine', 0.5, 0, 50); noise({ dur: 0.14, type: 'lowpass', freq: 500, vol: 0.45 }); noise({ dur: 0.06, type: 'bandpass', freq: 1900, q: 3, vol: 0.18, when: 0.02 }) },
     top() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'sine', 0.12, i * 0.07)) },
     // a snake: hiss + rattle, then the long slide down
     hiss(dur) {
@@ -205,9 +211,14 @@
     drawArt()
   }
 
+  const SVGNS = 'http://www.w3.org/2000/svg'
+  const snakes = [] // live snake models, redrawn every frame so they slither
+  const ladders = new Map() // foot cell -> { g, sx, sy, ang }
   function drawArt() {
+    const svg = $('art')
     let defs = `<defs>
       <filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx=".5" dy=".9" stdDeviation=".45" flood-color="#000" flood-opacity=".45"/></filter>
+      <filter id="liftHigh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.6" dy="2.8" stdDeviation="1" flood-color="#000" flood-opacity=".4"/></filter>
       <linearGradient id="wood" x1="0" x2="1"><stop offset="0" stop-color="#6b3f17"/><stop offset=".45" stop-color="#c98a45"/><stop offset="1" stop-color="#7a4818"/></linearGradient>`
     SNAKE_SKIN.forEach(([body, spot], i) => {
       defs += `<pattern id="skin${i}" width="1.5" height="1.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -215,8 +226,11 @@
     })
     let art = defs + '</defs>'
     for (const l of LADDERS) art += ladderSvg(l)
-    SNAKES.forEach((s, i) => { art += snakeSvg(s, i) })
-    $('art').innerHTML = art
+    SNAKES.forEach((s, i) => { art += snakeShell(i) })
+    svg.innerHTML = art
+    for (const l of LADDERS) ladders.get(l.from).g = svg.querySelector(`[data-ladder="${l.from}"]`)
+    SNAKES.forEach((s, i) => buildSnake(s, i, svg))
+    drawSnakes(performance.now())
   }
 
   function ladderSvg(l) {
@@ -226,7 +240,7 @@
     const sx = a.x + dx * 0.03, sy = a.y + dy * 0.03, ex = b.x - dx * 0.03, ey = b.y - dy * 0.03
     const rungs = Math.max(4, Math.round(len / 3.4))
     const pts = []
-    let s = '<g filter="url(#lift)">'
+    let s = `<g data-ladder="${l.from}" filter="url(#lift)">`
     for (let i = 1; i < rungs; i++) {
       const t = i / rungs, x = sx + (ex - sx) * t, y = sy + (ey - sy) * t
       pts.push({ x, y })
@@ -238,48 +252,124 @@
         <line x1="${sx + nx * o - 0.25}" y1="${sy + ny * o - 0.2}" x2="${ex + nx * o - 0.25}" y2="${ey + ny * o - 0.2}" stroke="#f3c48a" stroke-width=".3" stroke-linecap="round" opacity=".7"/>`
     }
     ladderPts.set(l.from, pts)
+    ladders.set(l.from, { sx, sy, ang: Math.atan2(ey - sy, ex - sx) * 180 / Math.PI })
     return s + '</g>'
   }
 
-  function snakeSvg(sn, i) {
+  // A ladder is set up: it swings up from its foot, high off the board, then lands with a thud.
+  async function raiseLadder(from) {
+    const L = ladders.get(from)
+    const set = (s, lift) => {
+      const k = 1 + lift * 0.06
+      L.g.setAttribute('transform', `translate(${L.sx} ${L.sy}) rotate(${L.ang}) scale(${s} ${k}) rotate(${-L.ang}) translate(${-L.sx} ${-L.sy})`)
+    }
+    if (reduced) return
+    L.g.setAttribute('filter', 'url(#liftHigh)')
+    sfx.creak()
+    const t0 = performance.now(), shrink = 220, grow = 900
+    await new Promise((resolve) => {
+      (function frame(now) {
+        const e = now - t0
+        if (e < shrink) set(1 - 0.95 * (e / shrink), 1)
+        else {
+          const t = Math.min(1, (e - shrink) / grow)
+          const back = 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) // ease-out with a small overshoot
+          set(0.05 + 0.95 * back, 1 - t)
+          if (t >= 1) return resolve()
+        }
+        requestAnimationFrame(frame)
+      })(t0)
+    })
+    L.g.removeAttribute('transform')
+    L.g.setAttribute('filter', 'url(#lift)')
+    sfx.thud()
+    await sleep(250)
+  }
+
+  // ---------- living snakes ----------
+  function snakeShell(i) {
+    const k = i % SNAKE_SKIN.length, [c1] = SNAKE_SKIN[k]
+    return `<g data-snake="${i}">
+      <path class="sh" fill="#000" opacity=".28"/>
+      <path class="bd" fill="url(#skin${k})" stroke="${c1}" stroke-width=".25" stroke-linejoin="round"/>
+      <path class="dk" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".45" stroke-linecap="round"/>
+      <path class="hi" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".35" stroke-linecap="round"/>
+      <g class="hd"><g class="hs">
+        <path class="tg" d="M2.8 0 L4.7 0 L5.4 -.6 M4.7 0 L5.4 .6" fill="none" stroke="#e0241b" stroke-width=".28" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="-.2" cy=".55" rx="2.6" ry="1.9" fill="#000" opacity=".25"/>
+        <path d="M-1.6 -1.7 Q1.6 -2.4 3 -0.6 Q3.4 0 3 .6 Q1.6 2.4 -1.6 1.7 Z" fill="${c1}" stroke="rgba(0,0,0,.35)" stroke-width=".2"/>
+        <path d="M-1 -1.1 Q1.4 -1.6 2.5 -.3" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".3"/>
+        <circle cx="1.3" cy="-1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="-1.05" rx=".15" ry=".42" fill="#111"/>
+        <circle cx="1.3" cy="1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="1.05" rx=".15" ry=".42" fill="#111"/>
+      </g></g>
+    </g>`
+  }
+  function buildSnake(sn, i, svg) {
     const head = cellXY(sn.from), tail = cellXY(sn.to)
     const dx = tail.x - head.x, dy = tail.y - head.y, len = Math.hypot(dx, dy)
-    const nx = -dy / len, ny = dx / len
-    const waves = Math.max(1.5, len / 14), amp = Math.min(3.4, 1.4 + len / 24)
-    const N = 70, pts = []
+    const g = svg.querySelector(`[data-snake="${i}"]`)
+    const m = {
+      from: sn.from, head, dx, dy, nx: -dy / len, ny: dx / len,
+      waves: Math.max(1.5, len / 14), amp: Math.min(3.4, 1.4 + len / 24), W: Math.min(3.3, 2.2 + len / 60),
+      speed: 1.3 + (i % 4) * 0.22, phase0: i * 1.7, tongue0: i * 0.83, strike: 0,
+      el: { sh: g.querySelector('.sh'), bd: g.querySelector('.bd'), dk: g.querySelector('.dk'), hi: g.querySelector('.hi'), hd: g.querySelector('.hd'), hs: g.querySelector('.hs'), tg: g.querySelector('.tg') },
+    }
+    snakes[i] = m
+  }
+  const N = 64
+  function drawSnake(m, now) {
+    const time = now / 1000
+    const phase = m.phase0 + time * m.speed
+    const pts = []
     for (let k = 0; k <= N; k++) {
       const t = k / N
       const fade = Math.sin(Math.PI * Math.min(1, t * 1.12))
-      const off = Math.sin(t * Math.PI * 2 * waves) * amp * fade
-      pts.push({ x: head.x + dx * t + nx * off, y: head.y + dy * t + ny * off })
+      // a travelling wave runs from head to tail, the way a real snake moves
+      const off = Math.sin(t * Math.PI * 2 * m.waves - phase) * m.amp * fade
+      pts.push({ x: m.head.x + m.dx * t + m.nx * off, y: m.head.y + m.dy * t + m.ny * off })
     }
-    snakePts.set(sn.from, pts)
-    // tapered body: wide at the neck, thin at the tail
-    const W = Math.min(3.3, 2.2 + len / 60)
-    const left = [], right = [], shine = []
+    snakePts.set(m.from, pts)
+    const L = [], R = [], hi = [], dk = []
     for (let k = 0; k <= N; k++) {
       const p = pts[k], q = pts[Math.min(N, k + 1)], o = pts[Math.max(0, k - 1)]
       let tx = q.x - o.x, ty = q.y - o.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl
-      const w = W * (1 - 0.88 * Math.pow(k / N, 1.2)) / 2
-      left.push(`${(p.x - ty * w).toFixed(2)} ${(p.y + tx * w).toFixed(2)}`)
-      right.push(`${(p.x + ty * w).toFixed(2)} ${(p.y - tx * w).toFixed(2)}`)
-      shine.push(`${(p.x + ty * w * 0.45).toFixed(2)} ${(p.y - tx * w * 0.45).toFixed(2)}`)
+      const w = m.W * (1 - 0.88 * Math.pow(k / N, 1.2)) / 2
+      L.push(`${(p.x - ty * w).toFixed(2)} ${(p.y + tx * w).toFixed(2)}`)
+      R.push(`${(p.x + ty * w).toFixed(2)} ${(p.y - tx * w).toFixed(2)}`)
+      hi.push(`${(p.x + ty * w * 0.45).toFixed(2)} ${(p.y - tx * w * 0.45).toFixed(2)}`)
+      dk.push(`${(p.x - ty * w * 0.6).toFixed(2)} ${(p.y + tx * w * 0.6).toFixed(2)}`)
     }
-    const body = 'M' + left.join(' L') + ' L' + right.reverse().join(' L') + 'Z'
-    const [c1, c2] = SNAKE_SKIN[i % SNAKE_SKIN.length]
-    const ang = Math.atan2(pts[0].y - pts[2].y, pts[0].x - pts[2].x) * 180 / Math.PI
-    return `<g filter="url(#lift)">
-      <path d="${body}" fill="url(#skin${i % SNAKE_SKIN.length})" stroke="${c1}" stroke-width=".25" stroke-linejoin="round"/>
-      <path d="M${shine.slice(4, N - 8).join(' L')}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".35" stroke-linecap="round"/>
-      <g transform="translate(${head.x.toFixed(2)} ${head.y.toFixed(2)}) rotate(${ang.toFixed(1)})">
-        <path d="M-1.6 -1.7 Q1.6 -2.4 3 -0.6 Q3.4 0 3 .6 Q1.6 2.4 -1.6 1.7 Z" fill="${c1}" stroke="rgba(0,0,0,.35)" stroke-width=".2"/>
-        <path d="M-1 -1.1 Q1.4 -1.6 2.5 -.3" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".3"/>
-        <circle cx="1.3" cy="-1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="-1.05" rx=".15" ry=".42" fill="#111"/>
-        <circle cx="1.3" cy="1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="1.05" rx=".15" ry=".42" fill="#111"/>
-        <path d="M3.1 0 L4.6 0 L5.3 -.55 M4.6 0 L5.3 .55" fill="none" stroke="#e0241b" stroke-width=".28" stroke-linecap="round" stroke-linejoin="round"/>
-      </g>
-    </g>`
+    const body = 'M' + L.join(' L') + ' L' + R.reverse().join(' L') + 'Z'
+    m.el.bd.setAttribute('d', body)
+    m.el.sh.setAttribute('d', body)
+    m.el.sh.setAttribute('transform', 'translate(.6 1)')
+    m.el.hi.setAttribute('d', 'M' + hi.slice(4, N - 8).join(' L'))
+    m.el.dk.setAttribute('d', 'M' + dk.slice(4, N - 6).join(' L'))
+    // head: follows the neck, sways a little, rears up when it strikes
+    const ang = Math.atan2(pts[0].y - pts[3].y, pts[0].x - pts[3].x) * 180 / Math.PI + Math.sin(time * 1.9 + m.phase0) * 10
+    let s = 1, fwd = 0
+    if (m.strike) {
+      const e = (now - m.strike) / 600
+      if (e >= 1) m.strike = 0
+      else { const b = Math.sin(Math.PI * e); s = 1 + 0.55 * b; fwd = 1.6 * b }
+    }
+    m.el.hd.setAttribute('transform', `translate(${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}) rotate(${ang.toFixed(1)})`)
+    m.el.hs.setAttribute('transform', `translate(${fwd.toFixed(2)} 0) scale(${s.toFixed(3)})`)
+    // tongue flicks out every couple of seconds
+    const tc = (time + m.tongue0) % 2.4
+    const out = m.strike || tc < 0.5
+    m.el.tg.setAttribute('visibility', out ? 'visible' : 'hidden')
+    if (out) m.el.tg.setAttribute('transform', `scale(${(0.8 + 0.25 * Math.sin(time * 40)).toFixed(2)} 1)`)
   }
+  function drawSnakes(now) { for (const m of snakes) drawSnake(m, now) }
+  let lastFrame = 0
+  function loop(now) {
+    requestAnimationFrame(loop)
+    if ($('game').hidden || reduced || now - lastFrame < 33) return
+    lastFrame = now
+    drawSnakes(now)
+  }
+  function strike(from) { const m = snakes.find((s) => s.from === from); if (m) m.strike = performance.now() }
 
   // ---------- pawns ----------
   const tkEls = []
@@ -403,6 +493,7 @@
     }
   }
   async function climb(i, j) {
+    await raiseLadder(j.from)
     const el = tkEl(i)
     el.classList.add('rung')
     const pts = ladderPts.get(j.from)
@@ -417,8 +508,8 @@
   }
   async function slide(i, j) {
     const el = tkEl(i)
-    const pts = snakePts.get(j.from)
-    const dur = reduced ? 500 : 1500 + pts.length * 6
+    const dur = reduced ? 500 : 1900
+    strike(j.from)
     sfx.bite()
     await sleep(350)
     sfx.hiss(dur)
@@ -426,6 +517,7 @@
     const t0 = performance.now()
     await new Promise((resolve) => {
       (function frame(now) {
+        const pts = snakePts.get(j.from)
         const t = Math.min(1, (now - t0) / dur)
         const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
         const f = e * (pts.length - 1), k = Math.floor(f), r = f - k
@@ -534,6 +626,7 @@
     } catch { /* ignore */ }
     buildBoard()
     buildDice()
+    requestAnimationFrame(loop)
     renderSetup()
     fillRules()
     setView(localStorage.getItem('vp_view') === 'flat')
