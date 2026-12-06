@@ -118,6 +118,15 @@
       tone(520, dur / 1000, 'sawtooth', 0.035, 0.55, 110)
     },
     bite() { noise({ dur: 0.08, type: 'highpass', freq: 1800, vol: 0.4 }); tone(320, 0.18, 'square', 0.06, 0, 140) },
+    // swallowed: a big wet gulp, glugs as it goes down, a pop out of the tail
+    gulp() {
+      tone(280, 0.3, 'sine', 0.5, 0, 70)
+      noise({ dur: 0.28, type: 'lowpass', freq: 320, vol: 0.45 })
+      tone(150, 0.22, 'sine', 0.35, 0.16, 55)
+      noise({ dur: 0.08, type: 'bandpass', freq: 900, q: 5, vol: 0.2, when: 0.05 })
+    },
+    glug() { tone(110 + Math.random() * 50, 0.16, 'sine', 0.3, 0, 60); noise({ dur: 0.12, type: 'lowpass', freq: 260, vol: 0.22 }) },
+    pop() { tone(360, 0.14, 'sine', 0.4, 0, 980); noise({ dur: 0.04, type: 'highpass', freq: 3000, vol: 0.25 }); tone(140, 0.12, 'sine', 0.3, 0.12, 80) },
     rattle() { for (let i = 0; i < 7; i++) noise({ dur: 0.03, type: 'bandpass', freq: 2500 + Math.random() * 2500, q: 2, vol: 0.25, when: i * 0.11 + Math.random() * 0.05 }) },
     land() { tone(140, 0.1, 'sine', 0.35, 0, 80); noise({ dur: 0.05, type: 'bandpass', freq: 2200, q: 3, vol: 0.2 }) },
     win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(f, 0.3, 'triangle', 0.13, i * 0.13); tone(f * 2, 0.4, 'sine', 0.04, i * 0.13) }) },
@@ -292,6 +301,7 @@
     return `<g data-snake="${i}">
       <path class="sh" fill="#000" opacity=".28"/>
       <path class="bd" fill="url(#skin${k})" stroke="${c1}" stroke-width=".25" stroke-linejoin="round"/>
+      <ellipse class="bg" rx="1.7" ry="1.35" opacity=".75" stroke="rgba(0,0,0,.35)" stroke-width=".2" visibility="hidden"/>
       <path class="dk" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".45" stroke-linecap="round"/>
       <path class="hi" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".35" stroke-linecap="round"/>
       <g class="hd"><g class="hs">
@@ -299,6 +309,7 @@
         <ellipse cx="-.2" cy=".55" rx="2.6" ry="1.9" fill="#000" opacity=".25"/>
         <path d="M-1.6 -1.7 Q1.6 -2.4 3 -0.6 Q3.4 0 3 .6 Q1.6 2.4 -1.6 1.7 Z" fill="${c1}" stroke="rgba(0,0,0,.35)" stroke-width=".2"/>
         <path d="M-1 -1.1 Q1.4 -1.6 2.5 -.3" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".3"/>
+        <g class="mg" transform="scale(1 0)"><ellipse cx="2.5" cy="0" rx="1.15" ry="1.25" fill="#4a0808"/><ellipse cx="2.3" cy="0" rx=".6" ry=".7" fill="#b3261e"/><path d="M1.9 -1.1 l.3 .7 l.25 -.7 Z M1.9 1.1 l.3 -.7 l.25 .7 Z" fill="#fff"/></g>
         <circle cx="1.3" cy="-1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="-1.05" rx=".15" ry=".42" fill="#111"/>
         <circle cx="1.3" cy="1.05" r=".55" fill="#ffe14d"/><ellipse cx="1.4" cy="1.05" rx=".15" ry=".42" fill="#111"/>
       </g></g>
@@ -311,8 +322,8 @@
     const m = {
       from: sn.from, head, dx, dy, nx: -dy / len, ny: dx / len,
       waves: Math.max(1.5, len / 14), amp: Math.min(3.4, 1.4 + len / 24), W: Math.min(3.3, 2.2 + len / 60),
-      speed: 1.3 + (i % 4) * 0.22, phase0: i * 1.7, tongue0: i * 0.83, strike: 0,
-      el: { sh: g.querySelector('.sh'), bd: g.querySelector('.bd'), dk: g.querySelector('.dk'), hi: g.querySelector('.hi'), hd: g.querySelector('.hd'), hs: g.querySelector('.hs'), tg: g.querySelector('.tg') },
+      speed: 1.3 + (i % 4) * 0.22, phase0: i * 1.7, tongue0: i * 0.83, strike: 0, mouth: 0, bulge: null,
+      el: { sh: g.querySelector('.sh'), bd: g.querySelector('.bd'), dk: g.querySelector('.dk'), hi: g.querySelector('.hi'), hd: g.querySelector('.hd'), bg: g.querySelector('.bg'), mg: g.querySelector('.mg'), hs: g.querySelector('.hs'), tg: g.querySelector('.tg') },
     }
     snakes[i] = m
   }
@@ -333,7 +344,8 @@
     for (let k = 0; k <= N; k++) {
       const p = pts[k], q = pts[Math.min(N, k + 1)], o = pts[Math.max(0, k - 1)]
       let tx = q.x - o.x, ty = q.y - o.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl
-      const w = m.W * (1 - 0.88 * Math.pow(k / N, 1.2)) / 2
+      let w = m.W * (1 - 0.88 * Math.pow(k / N, 1.2)) / 2
+      if (m.bulge) w += 1.35 * Math.exp(-Math.pow((k / N - m.bulge.u) / 0.06, 2))
       L.push(`${(p.x - ty * w).toFixed(2)} ${(p.y + tx * w).toFixed(2)}`)
       R.push(`${(p.x + ty * w).toFixed(2)} ${(p.y - tx * w).toFixed(2)}`)
       hi.push(`${(p.x + ty * w * 0.45).toFixed(2)} ${(p.y - tx * w * 0.45).toFixed(2)}`)
@@ -345,6 +357,13 @@
     m.el.sh.setAttribute('transform', 'translate(.6 1)')
     m.el.hi.setAttribute('d', 'M' + hi.slice(4, N - 8).join(' L'))
     m.el.dk.setAttribute('d', 'M' + dk.slice(4, N - 6).join(' L'))
+    if (m.bulge) {
+      const kb = Math.max(1, Math.min(N - 1, Math.round(m.bulge.u * N))), p = pts[kb]
+      const ba = Math.atan2(pts[kb + 1].y - pts[kb - 1].y, pts[kb + 1].x - pts[kb - 1].x) * 180 / Math.PI
+      m.el.bg.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${ba.toFixed(1)})`)
+      m.el.bg.setAttribute('fill', m.bulge.color)
+      m.el.bg.setAttribute('visibility', 'visible')
+    } else m.el.bg.setAttribute('visibility', 'hidden')
     // head: follows the neck, sways a little, rears up when it strikes
     const ang = Math.atan2(pts[0].y - pts[3].y, pts[0].x - pts[3].x) * 180 / Math.PI + Math.sin(time * 1.9 + m.phase0) * 10
     let s = 1, fwd = 0
@@ -353,11 +372,13 @@
       if (e >= 1) m.strike = 0
       else { const b = Math.sin(Math.PI * e); s = 1 + 0.55 * b; fwd = 1.6 * b }
     }
+    if (m.mouth) s = Math.max(s, 1 + 0.4 * m.mouth)
+    m.el.mg.setAttribute('transform', `scale(1 ${m.mouth.toFixed(2)})`)
     m.el.hd.setAttribute('transform', `translate(${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}) rotate(${ang.toFixed(1)})`)
     m.el.hs.setAttribute('transform', `translate(${fwd.toFixed(2)} 0) scale(${s.toFixed(3)})`)
     // tongue flicks out every couple of seconds
     const tc = (time + m.tongue0) % 2.4
-    const out = m.strike || tc < 0.5
+    const out = !m.mouth && (m.strike || tc < 0.5)
     m.el.tg.setAttribute('visibility', out ? 'visible' : 'hidden')
     if (out) m.el.tg.setAttribute('transform', `scale(${(0.8 + 0.25 * Math.sin(time * 40)).toFixed(2)} 1)`)
   }
@@ -506,29 +527,54 @@
     await sleep(300)
     el.classList.remove('rung')
   }
-  async function slide(i, j) {
-    const el = tkEl(i)
-    const dur = reduced ? 500 : 1900
-    strike(j.from)
-    sfx.bite()
-    await sleep(350)
-    sfx.hiss(dur)
-    el.classList.add('instant')
+  function tween(ms, fn) {
     const t0 = performance.now()
-    await new Promise((resolve) => {
+    return new Promise((resolve) => {
       (function frame(now) {
-        const pts = snakePts.get(j.from)
-        const t = Math.min(1, (now - t0) / dur)
-        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
-        const f = e * (pts.length - 1), k = Math.floor(f), r = f - k
-        const a = pts[k], b = pts[Math.min(pts.length - 1, k + 1)]
-        place(i, a.x + (b.x - a.x) * r, a.y + (b.y - a.y) * r)
+        const t = Math.min(1, (now - t0) / ms)
+        fn(t, now - t0)
         if (t < 1) requestAnimationFrame(frame); else resolve()
       })(t0)
     })
-    el.classList.remove('instant')
-    sfx.land()
-    await sleep(250)
+  }
+  function along(pts, u) {
+    const f = u * (pts.length - 1), k = Math.floor(f), r = f - k
+    const a = pts[k], b = pts[Math.min(pts.length - 1, k + 1)]
+    return { x: a.x + (b.x - a.x) * r, y: a.y + (b.y - a.y) * r }
+  }
+  // The snake strikes, opens its mouth, swallows the pawn; a bulge carries it down the body
+  // and it pops out of the tail.
+  async function slide(i, j) {
+    const el = tkEl(i)
+    const m = snakes.find((s) => s.from === j.from)
+    el.classList.add('instant')
+    if (reduced || !m) {
+      await tween(500, (t) => { const p = along(snakePts.get(j.from), t); place(i, p.x, p.y) })
+      el.classList.remove('instant')
+      return
+    }
+    strike(j.from); sfx.bite(); sfx.hiss(300)
+    await tween(380, (t) => { m.mouth = t; drawSnake(m, performance.now()) })
+    el.classList.add('swallowed'); sfx.gulp()
+    await sleep(500)
+    m.bulge = { u: 0.03, color: S.players[i].color }
+    let glug = 250
+    await tween(2600, (t, ms) => {
+      m.mouth = Math.max(0, 1 - t * 5)
+      const e = 0.5 - Math.cos(Math.PI * t) / 2
+      m.bulge.u = 0.03 + 0.95 * e
+      const p = along(snakePts.get(j.from), m.bulge.u); place(i, p.x, p.y)
+      if (ms > glug) { sfx.glug(); glug += 340 }
+      drawSnake(m, performance.now())
+    })
+    m.bulge = null; m.mouth = 0
+    const end = cellXY(j.to); place(i, end.x, end.y)
+    drawSnake(m, performance.now())
+    el.classList.remove('swallowed')
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop')
+    sfx.pop()
+    await sleep(550)
+    el.classList.remove('instant', 'pop')
   }
 
   // ---------- one turn ----------
@@ -566,7 +612,7 @@
           say(`🪜 <span class="good">${j.en}!</span> ${who()} climbs from ${j.from} to ${j.to}.`)
           await climb(i, j)
         } else {
-          say(`🐍 <span class="bad">${j.en}!</span> Bitten! ${who()} slides from ${j.from} down to ${j.to}.`)
+          say(`🐍 <span class="bad">${j.en}!</span> Swallowed! ${who()} goes down from ${j.from} to ${j.to}.`)
           await slide(i, j)
         }
         p.pos = j.to
