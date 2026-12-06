@@ -276,3 +276,6 @@ body.flat { --tilt: 0deg; }
 .credit { margin: 18px 0 4px; text-align: center; font-size: 13px; color: rgba(255, 255, 255, .55); }
 .credit a { color: var(--gold); font-weight: 600; text-decoration: none; }
 .credit a:hover, .credit a:focus { text-decoration: underline; }
+.vstat { order: 3; flex-basis: 100%; font-size: 12.5px; padding: 4px 8px; border-radius: 8px; background: rgba(255, 255, 255, .06); }
+.vstat.ok { background: rgba(47, 191, 113, .18); color: #b6f5cf; }
+.vstat.bad { background: rgba(255, 90, 78, .18); color: #ffc2bd; }

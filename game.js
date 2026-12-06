@@ -1102,7 +1102,13 @@
         drain()
         break
       case 'voice-on':
-        if (!VOICE.on) toast(`🎙️ <b>${esc(peerName(m.from))}</b> wants to talk while you play.`, [{ label: 'Join voice', on: voiceStart }, { label: 'Not now' }], 15000)
+        if (!VOICE.on) {
+          if (!m.to) toast(`🎙️ <b>${esc(peerName(m.from))}</b> wants to talk while you play.`, [{ label: 'Join voice', on: voiceStart }, { label: 'Not now' }], 15000)
+        } else if (!VOICE.pcs.has(m.from)) {
+          // both have voice on: exactly one side starts the call, so the two calls never cross
+          if (NET.me.id < m.from) callPeer(m.from)
+          else send({ t: 'voice-on', to: m.from })
+        }
         break
       case 'voice-off':
         dropPeer(m.from)
@@ -1139,6 +1145,19 @@
     $('voice').classList.toggle('on', VOICE.on)
     $('mute').hidden = !VOICE.on
     $('mute').textContent = VOICE.muted ? '🔇 Unmute' : '🎤 Mute'
+    const vs = $('voiceStatus')
+    vs.hidden = !VOICE.on
+    if (VOICE.on) {
+      const others = [...NET.peers.values()].filter((p) => p.id !== NET.me.id)
+      const talking = others.filter((p) => VOICE.state.get(p.id) === 'connected')
+      const trying = others.filter((p) => ['new', 'connecting'].includes(VOICE.state.get(p.id)))
+      const failed = others.filter((p) => VOICE.state.get(p.id) === 'failed')
+      vs.className = 'vstat ' + (talking.length ? 'ok' : failed.length ? 'bad' : '')
+      vs.textContent = talking.length ? `🟢 Talking with ${talking.map((p) => nameOf(p, 0)).join(', ')}`
+        : trying.length ? '🟡 Connecting voice…'
+          : failed.length ? '🔴 Voice could not connect'
+            : '⏳ Waiting for others to tap Voice chat'
+    }
   }
 
   // ---------- text chat: messages go through the same Realtime room, so chat works wherever the game works ----------
@@ -1221,8 +1240,20 @@
   }
 
   // ---------- voice chat: WebRTC audio, only between people who both tapped "Voice chat" ----------
-  const VOICE = { on: false, muted: false, stream: null, pcs: new Map(), audio: new Map(), ice: new Map() }
-  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
+  const VOICE = { on: false, muted: false, stream: null, pcs: new Map(), audio: new Map(), ice: new Map(), state: new Map(), tries: new Map(), relay: false }
+  let ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
+  let iceLoaded = false
+  // A relay (TURN) lets voice through mobile networks that block phone-to-phone audio.
+  // /api/turn hands out short-lived relay logins when the relay keys are set on Vercel.
+  async function loadIce() {
+    if (iceLoaded) return
+    try {
+      const r = await fetch('/api/turn', { cache: 'no-store' })
+      const j = r.ok ? await r.json() : null
+      if (j?.iceServers?.length) { ICE = [...ICE, ...j.iceServers]; VOICE.relay = true }
+    } catch { /* no relay: direct audio only */ }
+    iceLoaded = true
+  }
   async function voiceStart() {
     if (VOICE.on || !ch) return
     if (!navigator.mediaDevices?.getUserMedia) { toast('Voice chat is not supported in this browser.'); return }
@@ -1232,9 +1263,8 @@
     VOICE.on = true; VOICE.muted = false
     NET.me.voice = true
     await ch.track(NET.me)
+    await loadIce()
     send({ t: 'voice-on' })
-    // call everyone who already has voice on; they agreed when they turned it on
-    for (const [id, p] of NET.peers) if (id !== NET.me.id && p.voice) callPeer(id)
     renderNetBar(); renderPlayers()
     toast('🎙️ Voice is on. Others hear you once they join voice too.')
   }
@@ -1242,7 +1272,7 @@
     if (!VOICE.on) return
     VOICE.stream?.getTracks().forEach((t) => t.stop())
     for (const id of [...VOICE.pcs.keys()]) dropPeer(id)
-    VOICE.on = false; VOICE.stream = null
+    VOICE.on = false; VOICE.stream = null; VOICE.tries.clear()
     NET.me.voice = false
     if (ch) { ch.track(NET.me); if (!silent) send({ t: 'voice-off' }) }
     renderNetBar(); renderPlayers()
@@ -1257,11 +1287,24 @@
       a.srcObject = e.streams[0]
       a.play().catch(() => {})
     }
-    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') { dropPeer(id); toast(`Could not connect voice with ${esc(peerName(id))}. Your networks may block it.`) } renderPlayers() }
+    pc.onconnectionstatechange = () => {
+      VOICE.state.set(id, pc.connectionState)
+      if (pc.connectionState === 'failed') {
+        dropPeer(id)
+        VOICE.state.set(id, 'failed')
+        const tries = (VOICE.tries.get(id) || 0) + 1
+        VOICE.tries.set(id, tries)
+        if (tries < 2 && VOICE.on) setTimeout(() => { if (VOICE.on && !VOICE.pcs.has(id)) { if (NET.me.id < id) callPeer(id); else send({ t: 'voice-on', to: id }) } }, 1200)
+        else toast(`Could not connect voice with <b>${esc(peerName(id))}</b>. ${VOICE.relay ? 'Please check the internet on both phones.' : 'Your mobile networks block direct audio. Use 💬 Chat for now.'}`, [], 9000)
+      }
+      renderPlayers(); renderNetBar()
+    }
     VOICE.pcs.set(id, pc)
     return pc
   }
   async function callPeer(id) {
+    VOICE.state.set(id, 'connecting')
+    renderNetBar()
     const pc = makePc(id)
     await pc.setLocalDescription(await pc.createOffer())
     send({ t: 'rtc', to: id, sdp: pc.localDescription.toJSON() })
@@ -1292,6 +1335,7 @@
     } catch { /* a bad or late message; the next offer recovers */ }
   }
   function dropPeer(id) {
+    VOICE.state.delete(id)
     VOICE.pcs.get(id)?.close(); VOICE.pcs.delete(id)
     const a = VOICE.audio.get(id); if (a) { a.srcObject = null; a.remove(); VOICE.audio.delete(id) }
     VOICE.ice.delete(id)
