@@ -51,6 +51,7 @@
       <div id="playerRows"></div>
       <label class="opt"><input type="checkbox" id="exact" checked /> <span>Need the exact number to reach 100</span></label>
       <label class="opt"><input type="checkbox" id="needOne" /> <span>Roll a 1 to start (traditional rule)</span></label>
+      <p id="freeInfo" class="freeInfo" hidden></p>
       <button class="btn gold" id="start">Start game ▶</button>
       <button class="btn ghost" id="online">🌐 Play online with family &amp; friends</button>
       <button class="btn link" id="resume" hidden>Resume last game</button>
@@ -147,6 +148,17 @@
       <p class="hint small">🎙️ Voice chat: once the game starts, tap <b>Voice chat</b>. You only hear each other when <b>both</b> of you turn it on.</p>
       <button class="btn ghost" id="lobbyChat">💬 Chat<span id="lobbyChatBadge" class="cbadge" hidden></span></button>
       <button class="btn link" id="lobbyLeave">Leave room</button>
+    </div>
+  </div>
+  <div id="payBox" class="overlay" hidden>
+    <div class="glass card">
+      <div class="payIcon">🎲✨</div>
+      <h2>Your 5 free games are over</h2>
+      <p class="payPrice"><b>₹5</b> · unlimited games for <b>1 month</b></p>
+      <p class="hint">Play as many games as you like for 30 days: with family on one phone, against the computer, or online with friends.</p>
+      <button class="btn gold" id="payNow">Pay ₹5 (UPI / Card) ▶</button>
+      <p class="hint small" id="payNote">Safe payment by Razorpay. Your pass works on this phone / browser.</p>
+      <button class="btn link" id="payClose">Not now</button>
     </div>
   </div>
   <div id="chatBox" class="chatBox" hidden>

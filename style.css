@@ -256,3 +256,11 @@ body.flat { --tilt: 0deg; }
 @keyframes drop { from { transform: translateY(-14px); opacity: 0; } }
 .floatEmoji { position: fixed; z-index: 45; bottom: 18vh; font-size: 64px; pointer-events: none; animation: floatUp 2.5s ease-out forwards; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .4)); }
 @keyframes floatUp { 0% { transform: translateY(40px) scale(.4); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 100% { transform: translateY(-50vh) scale(1); opacity: 0; } }
+
+/* ---------- free games / ₹5 pass ---------- */
+.freeInfo { margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 14px; text-align: center; background: rgba(245, 197, 66, .12); border: 1px solid rgba(245, 197, 66, .35); }
+.freeInfo b { color: var(--gold); }
+.freeInfo.pro { background: rgba(46, 157, 79, .15); border-color: rgba(46, 157, 79, .5); }
+.payIcon { font-size: 44px; line-height: 1; margin-bottom: 6px; }
+.payPrice { font-size: 18px; margin: 4px 0 10px; }
+.payPrice b { color: var(--gold); font-size: 22px; }

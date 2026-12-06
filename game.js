@@ -765,16 +765,21 @@
     // the host coming back to their own room (refresh) rejoins straight away
     if (JOIN && sessionStorage.getItem('vp_host_' + JOIN) === '1') { const code = JOIN; JOIN = null; setTimeout(() => joinRoom(code, true), 0) }
     renderSetup()
+    payInit()
     fillRules()
     setView(localStorage.getItem('vp_view') === 'flat')
     $('sound').textContent = soundOn ? '🔊' : '🔇'
     $('count').onclick = (e) => { const n = Number(e.target.dataset?.n); if (n) { setup.n = n; renderSetup() } }
     $('needOne').onchange = (e) => { setup.needOne = e.target.checked }
     $('exact').onchange = (e) => { setup.exact = e.target.checked; fillRules() }
-    $('start').onclick = newGame
+    $('start').onclick = () => gate(newGame)
+    $('payNow').onclick = payNow
+    $('payClose').onclick = () => { $('payBox').hidden = true; PAY.after = null }
     $('online').onclick = () => {
       if (setup.players[0].cpu) { setup.players[0].cpu = false; renderSetup() }
-      joinRoom(JOIN || newCode(), !JOIN)
+      const code = JOIN || newCode(), host = !JOIN
+      if (!setup.players[0].name.trim()) return joinRoom(code, host) // asks for the name first
+      gate(() => joinRoom(code, host))
     }
     $('shareLink').onclick = async () => {
       const text = `Let's play Vaikunthapali (Snakes & Ladders) together! Open this link and join my room ${NET.room}:`
@@ -799,14 +804,13 @@
     $('restart').onclick = () => {
       $('menuBox').hidden = true
       if (online() && !NET.host) return toast('Only the host can restart an online game.')
-      if (!busy && confirm('Restart this game from the start?')) { resetGame(); if (online()) send({ t: 'start', state: S }) }
+      if (!busy && confirm('Restart this game from the start?')) { if (online()) { resetGame(); send({ t: 'start', state: S }) } else gate(resetGame) }
     }
     $('toSetup').onclick = () => { $('menuBox').hidden = true; toSetup() }
     $('again').onclick = () => {
       if (online() && !NET.host) return toast('Waiting for the host to start the next game…')
-      if (online()) S.seq = 0
-      resetGame()
-      if (online()) send({ t: 'start', state: S })
+      if (online()) { S.seq = 0; resetGame(); send({ t: 'start', state: S }); return }
+      gate(resetGame)
     }
     $('newGame').onclick = toSetup
     // First visit: the rules are open so new players can read them.
@@ -821,6 +825,121 @@
     if (busy && force !== true) return
     if (NET.room && force !== true) return leaveRoom()
     $('win').hidden = true; $('game').hidden = true; $('setup').hidden = false; renderSetup() }
+
+
+  // ---------- free games, then ₹5 for 30 days (Razorpay) ----------
+  // Everyone gets FREE_GAMES games on this browser. After that a ₹5 pass unlocks unlimited games
+  // for 30 days. The server (Supabase function vp-pay) creates the Razorpay order and checks the
+  // payment signature; if payments are not set up there yet, the game simply stays free.
+  const FREE_GAMES = 5
+  const PAY_URL = 'https://brdqywvokonahwyvjpue.supabase.co/functions/v1/vp-pay'
+  const PAY = { enabled: false, until: Number(localStorage.getItem('vp_pass_until')) || 0, after: null }
+  const plays = () => Number(localStorage.getItem('vp_plays')) || 0
+  const hasPass = () => PAY.until > Date.now()
+  function deviceId() {
+    let id = localStorage.getItem('vp_device')
+    if (!id || !/^[a-z0-9]{8,40}$/.test(id)) {
+      const b = new Uint32Array(4); crypto.getRandomValues(b)
+      id = [...b].map((x) => x.toString(36)).join('').slice(0, 24).padEnd(12, '0')
+      localStorage.setItem('vp_device', id)
+    }
+    return id
+  }
+  async function payApi(action, extra = {}) {
+    const r = await fetch(PAY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY }, body: JSON.stringify({ action, device: deviceId(), ...extra }) })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(d.error || 'Server error')
+    return d
+  }
+  function setPass(until) {
+    PAY.until = until ? new Date(until).getTime() : 0
+    try { localStorage.setItem('vp_pass_until', String(PAY.until)) } catch { /* ignore */ }
+    renderFreeInfo()
+  }
+  function renderFreeInfo() {
+    const el = $('freeInfo')
+    if (!el) return
+    el.classList.toggle('pro', hasPass())
+    if (hasPass()) {
+      el.innerHTML = `⭐ Unlimited games till <b>${new Date(PAY.until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</b>`
+      el.hidden = false
+    } else if (PAY.enabled) {
+      const left = Math.max(0, FREE_GAMES - plays())
+      el.innerHTML = left ? `🎁 Free games left: <b>${left}</b> of ${FREE_GAMES}` : '🔒 Free games over · <b>₹5</b> for 1 month unlimited'
+      el.hidden = false
+    } else el.hidden = true
+  }
+  async function payInit() {
+    renderFreeInfo()
+    // a payment that went through but could not be confirmed (network dropped) is confirmed now
+    try {
+      const pend = JSON.parse(localStorage.getItem('vp_pay_pending') || 'null')
+      if (pend) { const d = await payApi('verify', pend); localStorage.removeItem('vp_pay_pending'); setPass(d.until) }
+    } catch { /* try again next time */ }
+    try {
+      const d = await payApi('status')
+      PAY.enabled = !!d.enabled
+      setPass(d.until)
+    } catch { /* offline: keep what we know */ }
+  }
+  // Call before any new game. Runs fn now if allowed; otherwise shows the ₹5 screen and runs fn after paying.
+  function gate(fn) {
+    if (!PAY.enabled || hasPass() || plays() < FREE_GAMES) {
+      if (PAY.enabled && !hasPass()) { localStorage.setItem('vp_plays', String(plays() + 1)); renderFreeInfo() }
+      fn()
+      return
+    }
+    PAY.after = fn
+    $('payNote').textContent = 'Safe payment by Razorpay. Your pass works on this phone / browser.'
+    $('payNow').disabled = false
+    $('payBox').hidden = false
+  }
+  function loadRzp() {
+    if (window.Razorpay) return Promise.resolve()
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script')
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js'
+      s.onload = resolve; s.onerror = reject; document.head.appendChild(s)
+    })
+  }
+  async function payNow() {
+    const btn = $('payNow'), note = $('payNote')
+    btn.disabled = true; note.textContent = 'Opening payment…'
+    try {
+      await loadRzp()
+      const o = await payApi('order')
+      const me = setup.players[0]
+      const rzp = new window.Razorpay({
+        key: o.key_id, order_id: o.order_id, amount: o.amount, currency: 'INR',
+        name: 'Vaikunthapali', description: '1 month unlimited games',
+        prefill: { name: me?.name?.trim() || '' },
+        theme: { color: '#f5c542' },
+        handler: async (res) => {
+          const proof = { order_id: res.razorpay_order_id, payment_id: res.razorpay_payment_id, signature: res.razorpay_signature }
+          localStorage.setItem('vp_pay_pending', JSON.stringify(proof))
+          note.textContent = 'Payment received. Confirming…'
+          try {
+            const d = await payApi('verify', proof)
+            localStorage.removeItem('vp_pay_pending')
+            setPass(d.until)
+            $('payBox').hidden = true
+            toast('🎉 Payment done! Unlimited games for 1 month.', [], 4000)
+            sfx.win?.()
+            const fn = PAY.after; PAY.after = null; fn?.()
+          } catch {
+            btn.disabled = false
+            note.textContent = 'Payment went through but we could not confirm it yet. Check your internet and reopen the game, it will unlock automatically.'
+          }
+        },
+        modal: { ondismiss: () => { btn.disabled = false; note.textContent = 'Payment cancelled. Tap the button to try again.' } },
+      })
+      rzp.on('payment.failed', (r) => { btn.disabled = false; note.textContent = 'Payment failed: ' + (r?.error?.description || 'please try again.') })
+      rzp.open()
+    } catch (e) {
+      btn.disabled = false
+      note.textContent = 'Could not open payment. Please check your internet and try again.'
+    }
+  }
 
   // ---------- online play: Supabase Realtime (broadcast + presence), no database tables ----------
   // Every device runs the same game. The player whose turn it is rolls on their device and
