@@ -133,8 +133,64 @@
     no() { tone(220, 0.16, 'square', 0.05, 0, 150) },
   }
 
+  // ---------- avatars: small flat portraits so everyone can see who is who ----------
+  const KINDS = ['man', 'woman', 'boy', 'girl']
+  const KIND_FOR_TITLE = { 'Mr.': 'man', 'Mrs.': 'woman', 'Ms.': 'woman', Miss: 'girl', Master: 'boy' }
+  const kindOf = (p) => (p.cpu ? 'robot' : p.kind || KIND_FOR_TITLE[p.title] || 'man')
+  const SKIN = '#e0a878', SKIN2 = '#c98d5c', HAIR = '#2b1a12', INK = '#2a1a12'
+  function avatarSvg(kind, color) {
+    const bg = `<rect width="64" height="64" fill="${color}"/><circle cx="20" cy="10" r="38" fill="#fff" opacity=".2"/><circle cx="32" cy="70" r="30" fill="#000" opacity=".12"/>`
+    if (kind === 'robot') {
+      return `<svg viewBox="0 0 64 64" aria-hidden="true">${bg}
+        <path d="M10 64 C12 50 20 46 32 46 C44 46 52 50 54 64Z" fill="#5c6b7a"/>
+        <line x1="32" y1="8" x2="32" y2="15" stroke="#9aa7b4" stroke-width="2.5"/><circle cx="32" cy="7" r="3" fill="#ff5252"/>
+        <rect x="17" y="15" width="30" height="27" rx="8" fill="#cfd8e0"/><rect x="17" y="15" width="30" height="27" rx="8" fill="none" stroke="#8796a5" stroke-width="1.5"/>
+        <rect x="21" y="21" width="22" height="11" rx="5" fill="#22303c"/>
+        <circle cx="27" cy="26.5" r="2.6" fill="#4fe3ff"/><circle cx="37" cy="26.5" r="2.6" fill="#4fe3ff"/>
+        <rect x="26" y="35" width="12" height="2.4" rx="1.2" fill="#8796a5"/>
+        <rect x="13" y="24" width="4" height="9" rx="2" fill="#9aa7b4"/><rect x="47" y="24" width="4" height="9" rx="2" fill="#9aa7b4"/></svg>`
+    }
+    const kid = kind === 'boy' || kind === 'girl'
+    const female = kind === 'woman' || kind === 'girl'
+    const shirt = { man: '#24365c', woman: '#9c1f4f', boy: '#16796b', girl: '#d6457f' }[kind]
+    const fy = kid ? 31 : 29, fry = kid ? 12.5 : 13.5, frx = kid ? 12.5 : 12
+    let back = '', front = '', extra = ''
+    if (kind === 'man') {
+      front = `<path d="M19.6 27 C18.6 15 25.5 10.5 32.5 10.5 C40.5 10.5 46.2 15.5 44.6 27 C43.4 21 40 18.2 32.5 18.6 C26 18.8 21.8 21.4 19.6 27Z" fill="${HAIR}"/>
+        <path d="M26.5 34.2 Q32 31.6 37.5 34.2 Q32 35.6 26.5 34.2Z" fill="${HAIR}"/>
+        <path d="M25 25.3 L29.5 24.6 M34.5 24.6 L39 25.3" stroke="${HAIR}" stroke-width="1.4" stroke-linecap="round"/>`
+      extra = `<path d="M26 46 L32 53 L38 46" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" opacity=".9"/>`
+    } else if (kind === 'woman') {
+      back = `<path d="M16.5 31 C15.5 14 24 8.5 32 8.5 C40 8.5 48.5 14 47.5 31 L49 50 C45 52 41 48 41 48 L23 48 C23 48 19 52 15 50Z" fill="${HAIR}"/>`
+      front = `<path d="M19.8 27 C20.5 16 27.5 12.5 32.5 12.5 C39 12.5 44.5 16.5 44.4 27 C41 20.5 36 18.6 32 18.6 C27.5 19.4 22.8 21.4 19.8 27Z" fill="${HAIR}"/>
+        <circle cx="32" cy="22.6" r="1.2" fill="#d32f2f"/>`
+      extra = `<circle cx="19.6" cy="34.5" r="1.7" fill="#f5c542"/><circle cx="44.4" cy="34.5" r="1.7" fill="#f5c542"/>
+        <path d="M20 52 Q32 58 44 52" fill="none" stroke="#f5c542" stroke-width="1.6" opacity=".9"/>`
+    } else if (kind === 'boy') {
+      front = `<path d="M19.5 29 C18 18 24 13 28 14 L30 10.5 L33 13.5 L36.5 10.5 L37.5 14.2 C42.5 14 46.5 19 44.5 29 C43 23.5 39 21 32 21 C25.5 21 21.5 23.5 19.5 29Z" fill="${HAIR}"/>`
+    } else {
+      back = `<circle cx="16.5" cy="30" r="5.2" fill="${HAIR}"/><circle cx="47.5" cy="30" r="5.2" fill="${HAIR}"/>
+        <path d="M14 23.5 l4 2.5 l-4 2.5Z M50 23.5 l-4 2.5 l4 2.5Z" fill="#ff7eb6"/>`
+      front = `<path d="M19.6 29 C19.5 17.5 26.5 13.5 32.5 13.5 C39 13.5 45 17.5 44.4 29 C42 23.5 37.5 21.4 35 21.2 C33.5 23 29.5 23.4 27 22 C24 23 21.4 25.4 19.6 29Z" fill="${HAIR}"/>`
+    }
+    const eyeY = fy + 1, cheeks = female ? `<circle cx="25" cy="${fy + 5}" r="2.4" fill="#ff7b7b" opacity=".35"/><circle cx="39" cy="${fy + 5}" r="2.4" fill="#ff7b7b" opacity=".35"/>` : ''
+    const lashes = female ? `<path d="M25.4 ${eyeY - 2.2} l-1 -1 M38.6 ${eyeY - 2.2} l1 -1" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>` : ''
+    return `<svg viewBox="0 0 64 64" aria-hidden="true">${bg}${back}
+      <path d="M8 64 C10 50 19 45.5 32 45.5 C45 45.5 54 50 56 64Z" fill="${shirt}"/>${extra}
+      <rect x="27.5" y="${fy + 8}" width="9" height="${kid ? 8 : 10}" rx="4" fill="${SKIN2}"/>
+      <circle cx="${32 - frx}" cy="${fy + 1}" r="3" fill="${SKIN2}"/><circle cx="${32 + frx}" cy="${fy + 1}" r="3" fill="${SKIN2}"/>
+      <ellipse cx="32" cy="${fy}" rx="${frx}" ry="${fry}" fill="${SKIN}"/>
+      ${cheeks}
+      <circle cx="27.4" cy="${eyeY}" r="${kid ? 1.9 : 1.6}" fill="${INK}"/><circle cx="36.6" cy="${eyeY}" r="${kid ? 1.9 : 1.6}" fill="${INK}"/>
+      <circle cx="28" cy="${eyeY - 0.6}" r=".55" fill="#fff"/><circle cx="37.2" cy="${eyeY - 0.6}" r=".55" fill="#fff"/>
+      ${lashes}
+      <path d="M28.4 ${fy + 6.4} Q32 ${fy + 9.4} 35.6 ${fy + 6.4}" stroke="#8a3b2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      ${front}</svg>`
+  }
+  const avatar = (p, cls = '') => `<span class="av ${cls}" style="--ring:${p.color}">${avatarSvg(kindOf(p), p.color)}</span>`
+
   // ---------- state ----------
-  const defaultSetup = () => ({ n: 2, players: DEFAULT_TITLES.map((title) => ({ title, name: '', cpu: false })), needOne: false, exact: true })
+  const defaultSetup = () => ({ n: 2, players: DEFAULT_TITLES.map((title) => ({ title, kind: KIND_FOR_TITLE[title], name: '', cpu: false })), needOne: false, exact: true })
   let setup = defaultSetup()
   let S = null // { players:[{title,name,color,cpu,pos}], turn, sixes, needOne, exact, winner }
   let busy = false
@@ -157,11 +213,12 @@
       const p = setup.players[i]
       const row = document.createElement('div')
       row.className = 'prow'
-      row.innerHTML = `<span class="dot" style="background:${COLORS[i]}"></span>
+      row.innerHTML = `<button class="av pick" style="--ring:${COLORS[i]}" aria-label="Player ${i + 1} picture, tap to change" ${p.cpu ? 'disabled' : ''}>${avatarSvg(kindOf(p), COLORS[i])}</button>
         <select aria-label="Player ${i + 1} title" ${p.cpu ? 'hidden' : ''}>${TITLES.map((t) => `<option value="${t}" ${t === p.title ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>
         <input maxlength="16" value="${esc(p.name)}" placeholder="${p.cpu ? 'Computer' : 'Your name'}" aria-label="Player ${i + 1} name" autocomplete="off" />
         <button class="who ${p.cpu ? 'cpu' : ''}">${p.cpu ? '🤖 Computer' : '🙂 Human'}</button>`
-      row.querySelector('select').onchange = (e) => { p.title = e.target.value }
+      row.querySelector('select').onchange = (e) => { p.title = e.target.value; if (KIND_FOR_TITLE[p.title]) p.kind = KIND_FOR_TITLE[p.title]; renderSetup() }
+      row.querySelector('.pick').onclick = () => { p.kind = KINDS[(KINDS.indexOf(kindOf(p)) + 1) % KINDS.length]; renderSetup() }
       row.querySelector('input').oninput = (e) => { p.name = e.target.value }
       row.querySelector('.who').onclick = () => { p.cpu = !p.cpu; renderSetup() }
       rows.appendChild(row)
@@ -173,7 +230,7 @@
 
   function newGame() {
     audio() // unlock sound on this tap (mobile browsers need a gesture)
-    const players = setup.players.slice(0, setup.n).map((p, i) => ({ title: p.title, name: p.name.trim(), color: COLORS[i], cpu: p.cpu, pos: 0 }))
+    const players = setup.players.slice(0, setup.n).map((p, i) => ({ title: p.title, kind: p.kind || KIND_FOR_TITLE[p.title] || 'man', name: p.name.trim(), color: COLORS[i], cpu: p.cpu, pos: 0 }))
     if (players.every((p) => p.cpu)) players[0].cpu = false
     S = { players, turn: 0, sixes: 0, needOne: setup.needOne, exact: setup.exact, winner: null }
     try { localStorage.setItem(SETUP, JSON.stringify(setup)) } catch { /* ignore */ }
@@ -398,10 +455,9 @@
     return `<svg viewBox="0 0 40 56" aria-hidden="true">
       <ellipse cx="20" cy="51" rx="16" ry="5" fill="${color}"/>
       <path d="M6 51 Q6 45 12 43 L15 28 Q11 26 12 22 L28 22 Q29 26 25 28 L28 43 Q34 45 34 51 Z" fill="${color}"/>
-      <circle cx="20" cy="13" r="10" fill="${color}"/>
+      <circle cx="20" cy="13" r="12.5" fill="${color}"/>
       <path d="M6 51 Q6 45 12 43 L15 28 Q11 26 12 22 L28 22 Q29 26 25 28 L28 43 Q34 45 34 51 Z" fill="url(#pawnShade)"/>
-      <circle cx="20" cy="13" r="10" fill="url(#pawnShade)"/>
-      <circle cx="20" cy="13" r="10" fill="url(#pawnHi)"/>
+
       <path d="M6 51 Q6 45 12 43 L15 28 Q11 26 12 22 L28 22 Q29 26 25 28 L28 43 Q34 45 34 51 Z" fill="url(#pawnHi)"/>
       <ellipse cx="20" cy="51" rx="16" ry="5" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1"/>
     </svg>`
@@ -410,7 +466,7 @@
     let el = tkEls[i]
     if (!el) {
       el = document.createElement('div'); el.className = 'tk'
-      el.innerHTML = '<div class="shadow"></div><div class="pawn"><span class="ini"></span></div>'
+      el.innerHTML = '<div class="shadow"></div><div class="pawn"></div>'
       $('tokens').appendChild(el); tkEls[i] = el
     }
     return el
@@ -427,11 +483,11 @@
   function renderTokens() {
     S.players.forEach((p, i) => {
       const el = tkEl(i)
-      if (el.dataset.color !== p.color) {
-        el.querySelector('.pawn').innerHTML = pawnSvg(p.color) + '<span class="ini"></span>'
-        el.dataset.color = p.color
+      const look = p.color + kindOf(p)
+      if (el.dataset.look !== look) {
+        el.querySelector('.pawn').innerHTML = pawnSvg(p.color) + `<span class="pface">${avatarSvg(kindOf(p), p.color)}</span>`
+        el.dataset.look = look
       }
-      el.querySelector('.ini').textContent = (p.cpu ? '🤖' : (p.name || p.title || 'P').replace(/\.$/, '').slice(0, 1).toUpperCase())
       el.classList.toggle('active', i === S.turn && S.winner == null && !busy)
       const { x, y } = homeXY(i, p.pos)
       place(i, x, y)
@@ -443,7 +499,7 @@
 
   function renderPlayers() {
     $('players').innerHTML = S.players.map((p, i) =>
-      `<div class="pl ${i === S.turn && S.winner == null ? 'turn' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${p.cpu ? '🤖 ' : ''}${esc(nameOf(p, i))}</span><span class="ps">${p.pos || '–'}</span></div>`).join('')
+      `<div class="pl ${i === S.turn && S.winner == null ? 'turn' : ''}">${avatar(p)}<span class="nm">${esc(nameOf(p, i))}</span><span class="ps">${p.pos || '–'}</span></div>`).join('')
   }
   const who = () => `<b>${esc(nameOf(S.players[S.turn], S.turn))}</b>`
   function say(html) { $('msg').innerHTML = html }
@@ -490,6 +546,7 @@
   function nextTurnReady() {
     renderPlayers(); renderTokens()
     const p = S.players[S.turn]
+    $('turnAv').innerHTML = avatar(p, 'lg')
     const d = $('dice')
     d.disabled = p.cpu
     d.classList.toggle('ready', !p.cpu)
@@ -638,6 +695,7 @@
   // ---------- win ----------
   function win(p, i) {
     sfx.win()
+    $('winAv').innerHTML = avatar(p, 'xl')
     $('winText').textContent = `${nameOf(p, i)} wins! 🎉`
     $('win').hidden = false
     confetti()

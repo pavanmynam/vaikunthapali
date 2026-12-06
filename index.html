@@ -43,7 +43,7 @@
 
     <div class="glass">
       <h2>Players</h2>
-      <p class="hint">Pick Mr. / Mrs. and type your names.</p>
+      <p class="hint">Pick Mr. / Mrs. and type your name. Tap the picture to change it.</p>
       <div class="count" id="count" role="group" aria-label="Number of players">
         <button data-n="2" class="on">2</button><button data-n="3">3</button><button data-n="4">4</button>
       </div>
@@ -86,6 +86,7 @@
       <aside class="side">
         <div id="players" class="players"></div>
         <div class="turnBox glass">
+          <div id="turnAv" class="turnAv"></div>
           <div id="msg" class="msg"></div>
           <button id="dice" class="dice" aria-label="Roll the dice">
             <span class="cube" id="cube">
@@ -105,7 +106,7 @@
   <!-- Win -->
   <div id="win" class="overlay" hidden>
     <div class="glass card winCard">
-      <div class="trophy">🏆</div>
+      <div class="winAvWrap"><div id="winAv"></div><span class="badge">🏆</span></div>
       <h2 id="winText"></h2>
       <p>reached Vaikuntha, square 100!</p>
       <button class="btn gold" id="again">Play again 🔁</button>

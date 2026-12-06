@@ -112,7 +112,7 @@ body.flat { --tilt: 0deg; }
 .tk .shadow { position: absolute; width: 26px; height: 12px; left: -13px; top: -6px; border-radius: 50%; background: radial-gradient(rgba(0, 0, 0, .55), transparent 70%); }
 .tk .pawn { position: absolute; left: -16px; bottom: -4px; width: 32px; height: 44px; transform-origin: 50% 100%; transform: rotateX(calc(var(--tilt) * -1)); }
 .tk .pawn svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
-.tk .pawn .ini { position: absolute; left: 0; right: 0; top: 58%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.tk .pawn .ini-unused { position: absolute; left: 0; right: 0; top: 58%; text-align: center; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .tk.active .pawn { animation: bob 1.1s ease-in-out infinite; }
 .tk.active .shadow { animation: shad 1.1s ease-in-out infinite; }
 .tk.hop .pawn { animation: hop .2s ease-out; }
@@ -126,7 +126,7 @@ body.flat { --tilt: 0deg; }
 @keyframes hop { 50% { transform: rotateX(calc(var(--tilt) * -1)) translateY(-35%); } }
 @media (max-width: 520px) {
   .tk .pawn { left: -12px; width: 24px; height: 33px; }
-  .tk .pawn .ini { font-size: 9px; }
+  .tk .pawn .ini-unused { font-size: 9px; }
   .tk .shadow { width: 20px; height: 9px; left: -10px; top: -4px; }
 }
 
@@ -177,3 +177,19 @@ body.flat { --tilt: 0deg; }
 @media (prefers-reduced-motion: reduce) {
   .sky::after, .tk.active .pawn, .tk.active .shadow, .dice.ready::after { animation: none; }
 }
+
+/* ---------- avatars ---------- */
+.av { display: inline-block; flex: none; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; padding: 0; border: 0; background: #ddd;
+  box-shadow: 0 0 0 2px var(--ring, #fff), 0 0 0 3.5px rgba(255, 255, 255, .85), 0 4px 10px rgba(0, 0, 0, .35); }
+.av svg { display: block; width: 100%; height: 100%; }
+.prow .av.pick { width: 42px; height: 42px; margin: 0 2px; transition: transform .15s; }
+.prow .av.pick:active { transform: scale(.92); }
+.prow .av.pick:disabled { cursor: default; }
+.turnAv { flex: none; align-self: flex-start; }
+.av.lg { width: 50px; height: 50px; }
+.winAvWrap { position: relative; width: 112px; height: 112px; margin: 6px auto 10px; animation: pop .6s ease; }
+.av.xl { width: 112px; height: 112px; box-shadow: 0 0 0 4px var(--gold), 0 0 0 7px rgba(255, 255, 255, .8), 0 12px 34px rgba(245, 197, 66, .55); }
+.winAvWrap .badge { position: absolute; right: -10px; bottom: -6px; font-size: 42px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .4)); }
+.tk .pawn .pface { position: absolute; left: 20%; top: 1%; width: 60%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .9), 0 1px 3px rgba(0, 0, 0, .4); }
+.tk .pawn .pface svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 420px) { .prow .av.pick { width: 36px; height: 36px; } .av.lg { width: 42px; height: 42px; } }
